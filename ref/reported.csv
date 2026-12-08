@@ -1,0 +1,10 @@
+period,start,end,total_trips,chargeable_trips,peak_trips,offpeak_trips,zero_trips,toll_rev,total_rev,derived,basis,note
+Q1-2025,2025-01-01,2025-03-31,210.7,157.9,,,,665.4,,true,press,"backed out from Q1-2026 YoY (-6.4% total, -7.7% chargeable, -6.0% toll)"
+Q2-2025,2025-04-01,2025-06-30,213.5,160.4,,,,691.0,,true,press,"backed out from Q2-2026 YoY (-12.6%, -17.2%, -16.5%)"
+Q3-2025,2025-07-01,2025-09-30,204.2,152.2,,,,656.7,747.9,true,press,chargeable reported; total = 9M-2025 628.4 minus H1-2025 424.2; toll from 9M-2026 toll -10.1% YoY; total_rev from Q3-2026 -5.7% YoY
+Q4-2025,2025-10-01,2025-12-31,224.3,168.6,,,,723.3,,true,press,FY-2025 minus 9M-2025; toll_rev = 6*212.2+4*365.8 minus derived 9M-2025 toll 2013.1
+FY-2025,2025-01-01,2025-12-31,852.7,639.1,212.2,365.8,61.1,,3096.9,false,press,zero_trips derived as chargeable minus peak minus offpeak
+Q1-2026,2026-01-01,2026-03-31,197.2,145.7,,,,625.5,728.9,false,press,
+Q2-2026,2026-04-01,2026-06-30,186.6,132.8,,,,577.0,,false,press,total_rev not confirmed (H1-2026 about 1410)
+Q3-2026,2026-07-01,2026-09-30,194.0,140.8,52.4,73.4,15.0,607.3,705.3,true,press,chargeable/peak/offpeak = 9M minus H1 (H1 peak 102.9 offpeak 146.2); zero = residual; total_rev 705.3 sourced from WAM and Gulf News 9M-2026 coverage
+9M-2026,2026-01-01,2026-09-30,577.8,419.3,155.3,219.6,44.5,1809.8,2117.0,false,press,zero_trips 44.5 kept as reported (rounding; subtraction gives 44.4)

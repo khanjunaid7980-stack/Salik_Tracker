@@ -1,0 +1,51 @@
+import copy
+
+import pytest
+
+from salik.config import REF_DIR, load_yaml
+from salik.gates import GateConfigError, load_points, points_from_config, validate_gates
+
+
+@pytest.fixture
+def cfg():
+    return load_yaml(REF_DIR / "gates.yaml")
+
+
+def test_real_gates_yaml_validates(cfg):
+    validate_gates(cfg)
+    assert [g["gate_id"] for g in cfg["gates"]] == [f"G{i:02d}" for i in range(1, 11)]
+    assert {g["gate_id"]: g["pair_id"] for g in cfg["gates"] if g["pair_id"]} == {
+        "G02": "SAFA", "G03": "SAFA", "G08": "MAMZAR", "G09": "MAMZAR"}
+    assert all(g["weight"] == 1.0 for g in cfg["gates"])
+    assert all(p["verified"] is False and p["zoom"] == 10
+               for g in cfg["gates"] for p in g["points"].values())
+
+
+def test_null_points_skipped_with_warning(caplog):
+    with caplog.at_level("WARNING"):
+        pts = load_points()
+    ids = {p.point_id for p in pts}
+    assert ids == {"G01-d1", "G02-d1", "G04-d1", "G05-d1", "G06-d1", "G07-d1", "G08-d1", "G09-d1"}
+    assert "G03-d1" in caplog.text and "G10-d2" in caplog.text
+    g01 = next(p for p in pts if p.point_id == "G01-d1")
+    assert (g01.lat, g01.lon, g01.expected_min_ff_kmph) == (25.1129, 55.199, 90)
+
+
+@pytest.mark.parametrize("mutate,fragment", [
+    (lambda c: c["gates"].pop(), "expected 10 gates"),
+    (lambda c: c["gates"][1].update(gate_id="G01"), "not unique"),
+    (lambda c: c["gates"][0].update(pair_id="BOGUS"), "pair_id"),
+    (lambda c: c["gates"][2].update(pair_id=None), "SAFA must be used by exactly two"),
+    (lambda c: c["gates"][0]["points"]["d1"].update(lat=None), "both be null or both set"),
+    (lambda c: c["gates"][0]["points"]["d1"].update(lat=10.0), "bounding box"),
+    (lambda c: c["gates"][0]["points"]["d1"].update(lon=70.0), "bounding box"),
+    (lambda c: c["gates"][0]["points"]["d1"].update(zoom=99), "zoom"),
+    (lambda c: c["gates"][0]["points"].pop("d2"), "exactly d1 and d2"),
+    (lambda c: c["gates"][0].update(weight=0), "weight"),
+    (lambda c: c["gates"][0]["points"]["d1"].update(verified="yes"), "verified"),
+])
+def test_corrupted_config_fails(cfg, mutate, fragment):
+    bad = copy.deepcopy(cfg)
+    mutate(bad)
+    with pytest.raises(GateConfigError, match=fragment):
+        validate_gates(bad)

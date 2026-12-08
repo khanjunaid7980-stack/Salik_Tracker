@@ -1,0 +1,237 @@
+# Salik gates: 10 gates x 2 carriageway points (d1, d2).
+# Every point is verified: false until a human checks it on a map using the probe output.
+# Legacy coordinates (from the old collector) may be mis-snapped (AUDIT B4).
+# zoom: TomTom flowSegmentData zoom level, 10 matches the legacy collector. Decide after the probe.
+# expected_min_ff_kmph: sanity threshold for free-flow speed, editable.
+schema_version: 1
+gates:
+  - gate_id: G01
+    name: Al Barsha
+    road: Sheikh Zayed Road
+    pair_id: null
+    expected_min_ff_kmph: 90
+    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    points:
+      d1:
+        lat: 25.1129
+        lon: 55.199
+        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+      d2:
+        lat: null
+        lon: null
+        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+  - gate_id: G02
+    name: Al Safa North
+    road: Sheikh Zayed Road
+    pair_id: SAFA
+    expected_min_ff_kmph: 90
+    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    points:
+      d1:
+        lat: 25.1894
+        lon: 55.2396
+        # legacy coordinate (legacy name "Al Safa", assumed G02); TODO(human): verify on a map, then set verified: true
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+      d2:
+        lat: null
+        lon: null
+        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+  - gate_id: G03
+    name: Al Safa South
+    road: Sheikh Zayed Road
+    pair_id: SAFA
+    expected_min_ff_kmph: 90
+    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    points:
+      d1:
+        lat: null
+        lon: null
+        # TODO(human): coordinate unknown; find it with the probe/map, then set verified: true
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+      d2:
+        lat: null
+        lon: null
+        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+  - gate_id: G04
+    name: Jebel Ali
+    road: Sheikh Zayed Road
+    pair_id: null
+    expected_min_ff_kmph: 90
+    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    points:
+      d1:
+        lat: 24.9857
+        lon: 55.0722
+        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+      d2:
+        lat: null
+        lon: null
+        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+  - gate_id: G05
+    name: Al Garhoud
+    road: Al Garhoud Bridge
+    pair_id: null
+    expected_min_ff_kmph: 70
+    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    points:
+      d1:
+        lat: 25.2285
+        lon: 55.3544
+        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+      d2:
+        lat: null
+        lon: null
+        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+  - gate_id: G06
+    name: Al Maktoum
+    road: Al Maktoum Bridge
+    pair_id: null
+    expected_min_ff_kmph: 50
+    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    points:
+      d1:
+        lat: 25.2255
+        lon: 55.3001
+        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+      d2:
+        lat: null
+        lon: null
+        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+  - gate_id: G07
+    name: Airport Tunnel
+    road: Airport Tunnel
+    pair_id: null
+    expected_min_ff_kmph: 50
+    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    points:
+      d1:
+        lat: 25.2532
+        lon: 55.3657
+        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+      d2:
+        lat: null
+        lon: null
+        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+  - gate_id: G08
+    name: Al Mamzar North
+    road: Al Ittihad Road
+    pair_id: MAMZAR
+    expected_min_ff_kmph: 80
+    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    points:
+      d1:
+        lat: 25.2985
+        lon: 55.3419
+        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+      d2:
+        lat: null
+        lon: null
+        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+  - gate_id: G09
+    name: Al Mamzar South
+    road: Al Ittihad Road
+    pair_id: MAMZAR
+    expected_min_ff_kmph: 80
+    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    points:
+      d1:
+        lat: 25.294
+        lon: 55.3398
+        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+      d2:
+        lat: null
+        lon: null
+        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+  - gate_id: G10
+    name: Business Bay Crossing
+    road: Al Khail Road
+    pair_id: null
+    expected_min_ff_kmph: 80
+    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    points:
+      d1:
+        lat: null
+        lon: null
+        # TODO(human): coordinate unknown; find it with the probe/map, then set verified: true
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
+      d2:
+        lat: null
+        lon: null
+        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        zoom: 10
+        direction_label: null
+        expected_bearing_deg: null
+        verified: false
