@@ -1,57 +1,48 @@
 name: Collect Traffic Data
 
-# Runs every 30 minutes during UTC 02:00–20:59 (= Dubai 06:00–00:59).
-# This skips the Salik toll-free window (Dubai 01:00–05:59 = UTC 21:00–01:59),
-# keeping daily TomTom API usage at ~304 calls/day (free tier limit: 2,500/day).
+# One long-running loop job polls every 15-minute slot for about 5h45m. Cron
+# fires every 3 hours, and the concurrency group keeps one job running and one
+# waiting, so the next job starts as the previous one ends (near-continuous
+# coverage even when GitHub delays scheduled runs). Scheduled workflows only
+# run from the default branch.
 on:
   schedule:
-    - cron: "*/30 2-20 * * *"
-  workflow_dispatch: # allow manual trigger for testing
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
 
 permissions:
-  contents: write # required to commit and push the updated CSV
+  contents: write # commit and push data/raw
+
+concurrency:
+  group: collector
+  cancel-in-progress: false
 
 jobs:
   collect:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 355
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Pull latest CSV before collecting
-        # Ensures we always append to the most recent version of the log,
-        # minimising the conflict window to just the push step.
-        run: git pull origin claude/salik-traffic-data-system-nODtX
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
 
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run collector
-        run: python collector.py
-        env:
-          TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
-
-      - name: Generate dashboard
-        run: python generate_dashboard.py
-
-      - name: Commit and push updated CSV and dashboard
+      - name: Configure git
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/traffic_log.csv docs/index.html
-          # Only commit if there are staged changes
-          git diff --cached --quiet || git commit -m "chore: update traffic log $(date -u +%Y-%m-%dT%H:%MZ)"
-          # Retry push up to 3 times. On conflict, pull the remote rows
-          # (standard merge) then push again. Safe for an append-only CSV
-          # because git's default merge handles non-overlapping appends.
-          for i in 1 2 3; do
-            git push && break
-            echo "Push attempt $i failed — pulling and retrying..."
-            git pull --no-rebase origin claude/salik-traffic-data-system-nODtX
-          done
+
+      - name: Collect (loop, with hourly git sync; fails if the final push fails)
+        run: python -m salik.collector --loop --max-minutes 345 --git-sync-minutes 60
+        env:
+          TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}

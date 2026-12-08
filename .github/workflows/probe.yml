@@ -1,0 +1,50 @@
+name: Probe Gates
+
+# Manual run, or automatic on a push that changes ref/gates.yaml (so the probe
+# can run from the working branch without merging to the default branch).
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/amazing-hamilton-8dqmjj
+      - claude/salik-traffic-data-system-nODtX
+    paths:
+      - ref/gates.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Probe gates
+        run: python -m tools.probe_gates --out probe_report.md
+        env:
+          TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
+
+      - name: Show report in the run summary
+        if: always()
+        run: |
+          if [ -f probe_report.md ]; then cat probe_report.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe_report
+          path: probe_report.md
+          if-no-files-found: warn
