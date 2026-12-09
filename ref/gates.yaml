@@ -1,3 +1,4 @@
+# probe run 1
 # Salik gates: 10 gates x 2 carriageway points (d1, d2).
 # Every point is verified: false until a human checks it on a map using the probe output.
 # Legacy coordinates (from the old collector) may be mis-snapped (AUDIT B4).
