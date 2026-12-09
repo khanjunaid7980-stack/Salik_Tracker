@@ -1,0 +1,28 @@
+{
+  "flowSegmentData": {
+    "@version": "synthetic-fixture",
+    "frc": "FRC0",
+    "currentSpeed": 100,
+    "freeFlowSpeed": 104,
+    "currentTravelTime": 100,
+    "freeFlowTravelTime": 90,
+    "confidence": 0.98,
+    "roadClosure": false,
+    "coordinates": {
+      "coordinate": [
+        {
+          "latitude": 25.0037,
+          "longitude": 55.0722
+        },
+        {
+          "latitude": 25.0047,
+          "longitude": 55.0722
+        },
+        {
+          "latitude": 25.0057,
+          "longitude": 55.0722
+        }
+      ]
+    }
+  }
+}

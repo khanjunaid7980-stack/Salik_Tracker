@@ -57,7 +57,8 @@ def bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float | N
 def parse_flow(payload: dict[str, Any], zoom: int) -> dict[str, Any]:
     """Extract the raw-schema measurement fields from a flowSegmentData response.
 
-    Missing fields become ``None``. Raises ``TomTomError`` if the payload has no
+    Missing fields become ``None``. ``seg_coords`` is the full list of
+    ``(lat, lon)`` segment vertices. Raises ``TomTomError`` if the payload has no
     ``flowSegmentData`` object.
     """
     seg = payload.get("flowSegmentData") if isinstance(payload, dict) else None
@@ -85,6 +86,9 @@ def parse_flow(payload: dict[str, Any], zoom: int) -> dict[str, Any]:
         "seg_end_lon": e_lon,
         "seg_bearing_deg": bearing,
         "zoom": zoom,
+        # Full polyline, for tools that need it (the probe). Not a raw-schema column.
+        "seg_coords": [(c["latitude"], c["longitude"]) for c in coords
+                       if "latitude" in c and "longitude" in c],
     }
 
 
