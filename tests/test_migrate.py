@@ -63,3 +63,37 @@ def test_real_legacy_file_migrates_consistently(tmp_path):
     assert counts["written"] + counts["duplicates_dropped"] == counts["read"] >= 15384
     ids = {r["point_id"] for r in csv.DictReader((tmp_path / "v1.csv").open())}
     assert ids == {f"{g}-d1" for g in ml.GATE_MAP.values()}
+
+
+def test_slot_duplicates_prefer_first_valid_row(tmp_path):
+    src, dst = tmp_path / "l.csv", tmp_path / "o.csv"
+    rows = [HEADER,
+            # G01: null first, valid later in the same slot -> keep the valid one
+            line("2026-12-07 10:01:00 +0400", "Al Barsha", ""),
+            line("2026-12-07 10:08:00 +0400", "Al Barsha", "26", "35"),
+            # G04: valid first, then a different valid -> keep the first valid
+            line("2026-12-07 10:01:00 +0400", "Jebel Ali", "100", "104"),
+            line("2026-12-07 10:08:00 +0400", "Jebel Ali", "90", "104"),
+            # G05: valid first, then null -> keep the valid one
+            line("2026-12-07 10:01:00 +0400", "Al Garhoud Bridge", "80", "84"),
+            line("2026-12-07 10:08:00 +0400", "Al Garhoud Bridge", ""),
+            # G06: null, null, valid -> keep the valid one
+            line("2026-12-07 10:01:00 +0400", "Al Maktoum Bridge", ""),
+            line("2026-12-07 10:05:00 +0400", "Al Maktoum Bridge", ""),
+            line("2026-12-07 10:09:00 +0400", "Al Maktoum Bridge", "50", "52"),
+            # G07: null, null only -> keep one null (the first)
+            line("2026-12-07 10:01:00 +0400", "Airport Tunnel", ""),
+            line("2026-12-07 10:08:00 +0400", "Airport Tunnel", ""),
+            ]
+    src.write_text("\n".join(rows) + "\n")
+    counts = ml.migrate(src, dst)
+    assert counts == {"read": 11, "written": 5, "duplicates_dropped": 6, "null_measurements": 1}
+    out = {r["gate_id"]: r for r in csv.DictReader(dst.open())}
+    assert out["G01"]["current_speed_kmph"] == "26" and out["G01"]["error"] == ""
+    assert out["G01"]["polled_at_utc"] == "2026-12-07T06:08:00Z"
+    assert out["G04"]["current_speed_kmph"] == "100"
+    assert out["G05"]["current_speed_kmph"] == "80" and out["G05"]["error"] == ""
+    assert out["G06"]["current_speed_kmph"] == "50" and out["G06"]["error"] == ""
+    assert out["G07"]["error"] == "legacy: no measurement" and out["G07"]["polled_at_utc"] == "2026-12-07T06:01:00Z"
+    # original order of the kept rows is preserved
+    assert [r["gate_id"] for r in csv.DictReader(dst.open())] == ["G01", "G04", "G05", "G06", "G07"]
