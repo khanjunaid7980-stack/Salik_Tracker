@@ -41,6 +41,8 @@ class Point:
     expected_min_ff_kmph: float
     weight: float
     verified: bool
+    #: Points sharing a group return the same TomTom segment; poll one, copy to the rest.
+    poll_group: str | None = None
 
 
 def _is_num(x: Any) -> bool:
@@ -99,6 +101,9 @@ def validate_gates(cfg: Any) -> None:
                 errors.append(f"{tag}: zoom must be an integer 0-22")
             if not isinstance(p.get("verified"), bool):
                 errors.append(f"{tag}: verified must be true or false")
+            grp = p.get("poll_group")
+            if grp is not None and not (isinstance(grp, str) and grp.strip()):
+                errors.append(f"{tag}: poll_group must be null or a non-empty string")
             b = p.get("expected_bearing_deg")
             if b is not None and not (_is_num(b) and 0 <= b < 360):
                 errors.append(f"{tag}: expected_bearing_deg must be null or in [0, 360)")
@@ -142,6 +147,7 @@ def points_from_config(cfg: dict) -> list[Point]:
                     expected_min_ff_kmph=float(g["expected_min_ff_kmph"]),
                     weight=float(g["weight"]),
                     verified=p["verified"],
+                    poll_group=p.get("poll_group"),
                 )
             )
     return out

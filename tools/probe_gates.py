@@ -223,10 +223,25 @@ def build_report(results: list[dict], points: list[Point], cfg: dict) -> str:
     return "\n".join(L) + "\n"
 
 
-def run(out: Path, cfg_path: Path | None = None, fetch: Fetch | None = None) -> str:
-    """Probe all non-null points and write the report to ``out``. Returns the report text."""
+def only_points(path: Path | None = None) -> set[str] | None:
+    """Point ids listed in ``ref/probe_points.txt`` (one per line, ``#`` comments), or ``None``.
+
+    Lets a re-probe spend TomTom calls on a few points only, for example on the free tier.
+    """
+    path = path or REF_DIR / "probe_points.txt"
+    if not path.exists():
+        return None
+    ids = {ln.split("#")[0].strip() for ln in path.read_text(encoding="utf-8").splitlines()}
+    return {i for i in ids if i} or None
+
+
+def run(out: Path, cfg_path: Path | None = None, fetch: Fetch | None = None,
+        only: set[str] | None = None) -> str:
+    """Probe non-null points (all, or only ``only``) and write the report to ``out``."""
     cfg = load_gates_config(cfg_path or REF_DIR / "gates.yaml")
     points = points_from_config(cfg)
+    if only is not None:
+        points = [p for p in points if p.point_id in only]
     fetch = fetch or (lambda lat, lon, zoom: tomtom.fetch_point(lat, lon, zoom))
     results = [probe_point(p, z, fetch) for p in points for z in ZOOMS]
     text = build_report(results, points, cfg)
@@ -241,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     if not os.environ.get(tomtom.KEY_ENV):
         print(f"{tomtom.KEY_ENV} is not set", file=sys.stderr)
         return 2
-    print(run(args.out))
+    print(run(args.out, only=only_points()))
     return 0
 
 

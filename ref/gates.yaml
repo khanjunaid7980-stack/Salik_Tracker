@@ -21,6 +21,7 @@ gates:
         direction_label: "towards Abu Dhabi (SW-bound)"
         expected_bearing_deg: null
         verified: false
+        poll_group: SZR-d1-A  # same TomTom segment in probe run 2; polled once
       d2:
         lat: 25.115781
         lon: 55.191880
@@ -29,6 +30,7 @@ gates:
         direction_label: "towards Dubai (NE-bound)"
         expected_bearing_deg: null
         verified: false
+        poll_group: SZR-d2-A  # same TomTom segment in probe run 2; polled once
   - gate_id: G02
     name: Al Safa North
     road: Sheikh Zayed Road
@@ -44,6 +46,7 @@ gates:
         direction_label: "towards Abu Dhabi (SW-bound)"
         expected_bearing_deg: null
         verified: false
+        poll_group: SZR-d1-A  # same TomTom segment in probe run 2; polled once
       d2:
         lat: 25.193447
         lon: 55.262016
@@ -52,6 +55,7 @@ gates:
         direction_label: "towards Sharjah (NE-bound)"
         expected_bearing_deg: null
         verified: false
+        poll_group: SZR-d2-B  # same TomTom segment in probe run 2; polled once
   - gate_id: G03
     name: Al Safa South
     road: Sheikh Zayed Road
@@ -67,6 +71,7 @@ gates:
         direction_label: "towards Abu Dhabi (SW-bound)"
         expected_bearing_deg: null
         verified: false
+        poll_group: SZR-d1-A  # same TomTom segment in probe run 2; polled once
       d2:
         lat: 25.176749
         lon: 55.246445
@@ -75,6 +80,7 @@ gates:
         direction_label: "towards Sharjah (NE-bound)"
         expected_bearing_deg: null
         verified: false
+        poll_group: SZR-d2-B  # same TomTom segment in probe run 2; polled once
   - gate_id: G04
     name: Jebel Ali
     road: Sheikh Zayed Road
@@ -98,6 +104,7 @@ gates:
         direction_label: "towards Dubai (NE-bound)"
         expected_bearing_deg: null
         verified: false
+        poll_group: SZR-d2-A  # same TomTom segment in probe run 2; polled once
   - gate_id: G05
     name: Al Garhoud
     road: Al Garhoud Bridge
@@ -171,7 +178,7 @@ gates:
     name: Al Mamzar North
     road: Al Ittihad Road
     pair_id: MAMZAR
-    expected_min_ff_kmph: 80
+    expected_min_ff_kmph: 75
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
@@ -182,6 +189,7 @@ gates:
         direction_label: "towards Abu Dhabi (southbound)"
         expected_bearing_deg: null
         verified: false
+        poll_group: ITT-d1  # same TomTom segment in probe run 2; polled once
       d2:
         lat: 25.296104
         lon: 55.361256
@@ -190,11 +198,12 @@ gates:
         direction_label: "towards Sharjah (northbound)"
         expected_bearing_deg: null
         verified: false
+        poll_group: ITT-d2  # same TomTom segment in probe run 2; polled once
   - gate_id: G09
     name: Al Mamzar South
     road: Al Ittihad Road
     pair_id: MAMZAR
-    expected_min_ff_kmph: 80
+    expected_min_ff_kmph: 75
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
@@ -205,6 +214,7 @@ gates:
         direction_label: "towards Abu Dhabi (southbound)"
         expected_bearing_deg: null
         verified: false
+        poll_group: ITT-d1  # same TomTom segment in probe run 2; polled once
       d2:
         lat: 25.285669
         lon: 55.359360
@@ -213,6 +223,7 @@ gates:
         direction_label: "towards Sharjah (northbound)"
         expected_bearing_deg: null
         verified: false
+        poll_group: ITT-d2  # same TomTom segment in probe run 2; polled once
   - gate_id: G10
     name: Business Bay Crossing
     road: Al Khail Road

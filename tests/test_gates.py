@@ -49,3 +49,14 @@ def test_corrupted_config_fails(cfg, mutate, fragment):
     mutate(bad)
     with pytest.raises(GateConfigError, match=fragment):
         validate_gates(bad)
+
+
+def test_poll_groups_in_config():
+    pts = {p.point_id: p for p in load_points()}
+    assert {p.poll_group for p in pts.values() if p.poll_group} == {
+        "SZR-d1-A", "SZR-d2-A", "SZR-d2-B", "ITT-d1", "ITT-d2"}
+    # groups never mix directions, and 14 polls cover all 20 points
+    for p in pts.values():
+        assert p.poll_group is None or f"-{p.direction}" in p.poll_group
+    assert len({p.poll_group or p.point_id for p in pts.values()}) == 14
+    assert pts["G08-d2"].expected_min_ff_kmph == 75 and pts["G09-d2"].expected_min_ff_kmph == 75

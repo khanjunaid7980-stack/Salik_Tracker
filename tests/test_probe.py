@@ -192,3 +192,13 @@ def test_segment_length_and_midpoint_link():
     rep = pg.build_report([pg.probe_point(pts[0], 10, FakeFetch())], pts, cfg)
     assert "q=25.010000,55.000000" in rep  # midpoint of the fixture segment
     assert "probe FAIL" in rep and "not probed" in rep  # only one point and one zoom were probed
+
+
+def test_only_points_file_limits_calls(tmp_path):
+    f = tmp_path / "pp.txt"
+    f.write_text("# re-probe\nG08-d2\nG09-d2  # threshold change\n\n")
+    assert pg.only_points(f) == {"G08-d2", "G09-d2"}
+    assert pg.only_points(tmp_path / "missing.txt") is None
+    fetch = FakeFetch()
+    text = pg.run(tmp_path / "r.md", fetch=fetch, only=pg.only_points(f))
+    assert fetch.calls == 4 and "G08-d2 | 10 |" in text and "G01-d1 | 10 |" not in text

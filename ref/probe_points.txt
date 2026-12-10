@@ -1,0 +1,3 @@
+# Re-probe only these points (4 TomTom calls). Delete this file for a full probe.
+G08-d2
+G09-d2

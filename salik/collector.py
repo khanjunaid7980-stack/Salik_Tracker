@@ -240,13 +240,18 @@ def collect_slot(
     if not todo:
         res.skipped = "complete"
         return res
+    # Points in one poll_group share a TomTom segment: poll the first, copy to the rest.
+    groups: dict[str, list[Point]] = {}
+    for p in todo:
+        groups.setdefault(p.poll_group or p.point_id, []).append(p)
     used = calls_used(existing)
-    if used + len(todo) > budget:
+    if used + len(groups) > budget:
         res.skipped = "quota"
         log.warning("quota guard: %d calls used today, %d needed, budget %d; slot %s skipped",
-                    used, len(todo), budget, iso_dubai(slot))
+                    used, len(groups), budget, iso_dubai(slot))
         return res
-    for p in todo:
+    for members in groups.values():
+        p = members[0]
         row, calls = poll_point(p, slot, cal, fetch, calls_left=budget - used,
                                 max_retries=max_retries, sleep=sleep, now=now)
         if row is None:
@@ -260,6 +265,17 @@ def collect_slot(
         res.polled += 1
         if row["error"]:
             res.errors += 1
+        for q in members[1:]:  # copies cost no API call, so attempts is 0
+            crow = _blank_row(q, slot, cal)
+            for k in ("polled_at_utc", "http_status", "error", *MEASUREMENT_FIELDS):
+                crow[k] = row[k]
+            crow["zoom"] = row["zoom"]
+            crow["attempts"] = 0
+            append_row(path, crow)
+            res.polled += 1
+            if crow["error"]:
+                res.errors += 1
+    return res
     return res
 
 

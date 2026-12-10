@@ -260,3 +260,34 @@ def test_main_loop_returns_1_when_final_push_fails(monkeypatch, tmp_path):
     monkeypatch.setattr(collector, "_make_fetch", lambda: FakeFetch())  # never touch the network
     assert collector.main(["--loop", "--max-minutes", "0", "--git-sync-minutes", "60",
                            "--raw-dir", str(tmp_path)]) == 1
+
+
+# ---- poll groups (shared TomTom segments) -----------------------------------
+def _grouped(groups):
+    import dataclasses
+    return [dataclasses.replace(p, poll_group=g) for p, g in zip(make_points(len(groups)), groups)]
+
+
+def test_poll_group_polls_once_and_copies(tmp_path, cal):
+    pts = _grouped(["A", "A", None, "A"])
+    f = FakeFetch()
+    r = collect_slot(dubai(2026, 12, 7, 14, 0), pts, cal, raw_dir=tmp_path, fetch=f)
+    assert f.calls == 2 and r.calls == 2 and r.polled == 4  # group A once, ungrouped point once
+    rows = read_day(raw_path(tmp_path, dubai(2026, 12, 7, 14, 0)))
+    by = {x["point_id"]: x for x in rows}
+    assert set(by) == {p.point_id for p in pts}
+    a = [by[p.point_id] for p in pts if p.poll_group == "A"]
+    assert [x["attempts"] for x in a] == ["1", "0", "0"]
+    assert len({(x["freeflow_speed_kmph"], x["seg_start_lat"], x["polled_at_utc"]) for x in a}) == 1
+    assert calls_used(rows) == 2  # quota counts calls, copies cost nothing
+
+
+def test_poll_group_error_is_copied_and_quota_uses_groups(tmp_path, cal):
+    pts = _grouped(["A", "A", "A"])
+    f = FakeFetch(err(404, "nope"))
+    r = collect_slot(dubai(2026, 12, 7, 14, 0), pts, cal, raw_dir=tmp_path, fetch=f)
+    assert f.calls == 1 and r.errors == 3
+    rows = read_day(raw_path(tmp_path, dubai(2026, 12, 7, 14, 0)))
+    assert all(x["error"] and x["http_status"] == "404" for x in rows)
+    # 3 points but 1 group: fits a 1-call budget
+    assert collect_slot(dubai(2026, 12, 7, 14, 15), pts, cal, raw_dir=tmp_path / "b", fetch=FakeFetch(), budget=1).polled == 3
