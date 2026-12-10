@@ -169,11 +169,11 @@ def test_zooms_disagree_fails_even_if_each_passes():
 def test_report_and_checklist(tmp_path):
     f = FakeFetch()
     text = pg.run(tmp_path / "r.md", fetch=f)
-    assert f.calls == 16  # 8 non-null points x zoom 10 and 22
-    assert "https://www.google.com/maps?q=25.112900,55.199000" in text
+    assert f.calls == 40  # 20 points x zoom 10 and 22
+    assert "https://www.google.com/maps?q=25.116700,55.192456" in text
     assert "G01-d1 | 10 |" in text and "G01-d1 | 22 |" in text
     assert "## Summary" in text and "Zooms agree" in text and "dist_m" in text
-    assert "no coordinates" in text and "G03-d1" in text and "G10-d1" in text and "G01-d2" in text
+    assert "G10-d2 | 22 |" in text and "G01-d2 | 10 |" in text
     assert (tmp_path / "r.md").read_text() == text
 
 

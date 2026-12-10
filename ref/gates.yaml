@@ -14,19 +14,19 @@ gates:
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
-        lat: 25.1129
-        lon: 55.199
-        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        lat: 25.116700
+        lon: 55.192456
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Abu Dhabi (SW-bound)"
         expected_bearing_deg: null
         verified: false
       d2:
-        lat: null
-        lon: null
-        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        lat: 25.115781
+        lon: 55.191880
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Dubai (NE-bound)"
         expected_bearing_deg: null
         verified: false
   - gate_id: G02
@@ -37,19 +37,19 @@ gates:
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
-        lat: 25.1894
-        lon: 55.2396
-        # legacy coordinate (legacy name "Al Safa", assumed G02); TODO(human): verify on a map, then set verified: true
+        lat: 25.194021
+        lon: 55.261894
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Abu Dhabi (SW-bound)"
         expected_bearing_deg: null
         verified: false
       d2:
-        lat: null
-        lon: null
-        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        lat: 25.193447
+        lon: 55.262016
+        # Street View verified medium confidence, Dec 2021 user photo only; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Sharjah (NE-bound)"
         expected_bearing_deg: null
         verified: false
   - gate_id: G03
@@ -60,19 +60,19 @@ gates:
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
-        lat: null
-        lon: null
-        # TODO(human): coordinate unknown; find it with the probe/map, then set verified: true
+        lat: 25.176985
+        lon: 55.246109
+        # Street View verified Street View lane point only, NO gantry found on this carriageway; may be a one-direction gate; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Abu Dhabi (SW-bound)"
         expected_bearing_deg: null
         verified: false
       d2:
-        lat: null
-        lon: null
-        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        lat: 25.176749
+        lon: 55.246445
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Sharjah (NE-bound)"
         expected_bearing_deg: null
         verified: false
   - gate_id: G04
@@ -83,19 +83,19 @@ gates:
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
-        lat: 24.9857
-        lon: 55.0722
-        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        lat: 25.027964
+        lon: 55.101240
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Abu Dhabi (SW-bound)"
         expected_bearing_deg: null
         verified: false
       d2:
-        lat: null
-        lon: null
-        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        lat: 25.027855
+        lon: 55.101615
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Dubai (NE-bound)"
         expected_bearing_deg: null
         verified: false
   - gate_id: G05
@@ -106,19 +106,19 @@ gates:
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
-        lat: 25.2285
-        lon: 55.3544
-        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        lat: 25.231176
+        lon: 55.335495
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Abu Dhabi (SW-bound)"
         expected_bearing_deg: null
         verified: false
       d2:
-        lat: null
-        lon: null
-        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        lat: 25.230689
+        lon: 55.335705
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Sharjah (NE-bound)"
         expected_bearing_deg: null
         verified: false
   - gate_id: G06
@@ -129,19 +129,19 @@ gates:
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
-        lat: 25.2255
-        lon: 55.3001
-        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        lat: 25.253995
+        lon: 55.322714
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Abu Dhabi (SW-bound)"
         expected_bearing_deg: null
         verified: false
       d2:
-        lat: null
-        lon: null
-        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        lat: 25.253054
+        lon: 55.322293
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Sharjah (NE-bound)"
         expected_bearing_deg: null
         verified: false
   - gate_id: G07
@@ -152,19 +152,19 @@ gates:
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
-        lat: 25.2532
-        lon: 55.3657
-        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        lat: 25.249242
+        lon: 55.387011
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Abu Dhabi (southbound)"
         expected_bearing_deg: null
         verified: false
       d2:
-        lat: null
-        lon: null
-        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        lat: 25.249081
+        lon: 55.387317
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Sharjah (northbound)"
         expected_bearing_deg: null
         verified: false
   - gate_id: G08
@@ -175,19 +175,19 @@ gates:
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
-        lat: 25.2985
-        lon: 55.3419
-        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        lat: 25.297728
+        lon: 55.361543
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Abu Dhabi (southbound)"
         expected_bearing_deg: null
         verified: false
       d2:
-        lat: null
-        lon: null
-        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        lat: 25.296104
+        lon: 55.361256
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Sharjah (northbound)"
         expected_bearing_deg: null
         verified: false
   - gate_id: G09
@@ -198,19 +198,19 @@ gates:
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
-        lat: 25.294
-        lon: 55.3398
-        # legacy coordinate; TODO(human): verify on a map, then set verified: true
+        lat: 25.286189
+        lon: 55.359015
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Abu Dhabi (southbound)"
         expected_bearing_deg: null
         verified: false
       d2:
-        lat: null
-        lon: null
-        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        lat: 25.285669
+        lon: 55.359360
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Sharjah (northbound)"
         expected_bearing_deg: null
         verified: false
   - gate_id: G10
@@ -221,18 +221,18 @@ gates:
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
-        lat: null
-        lon: null
-        # TODO(human): coordinate unknown; find it with the probe/map, then set verified: true
+        lat: 25.224220
+        lon: 55.341063
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Abu Dhabi (SW-bound)"
         expected_bearing_deg: null
         verified: false
       d2:
-        lat: null
-        lon: null
-        # TODO(human): opposite carriageway; pick a point whose segment bearing is opposite to d1
+        lat: 25.223940
+        lon: 55.341417
+        # Street View verified on gantry lanes; verified stays false until probe run 2 passes
         zoom: 10
-        direction_label: null
+        direction_label: "towards Sharjah (NE-bound)"
         expected_bearing_deg: null
         verified: false

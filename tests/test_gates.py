@@ -21,14 +21,14 @@ def test_real_gates_yaml_validates(cfg):
                for g in cfg["gates"] for p in g["points"].values())
 
 
-def test_null_points_skipped_with_warning(caplog):
-    with caplog.at_level("WARNING"):
-        pts = load_points()
+def test_all_twenty_points_loaded_unverified():
+    pts = load_points()
     ids = {p.point_id for p in pts}
-    assert ids == {"G01-d1", "G02-d1", "G04-d1", "G05-d1", "G06-d1", "G07-d1", "G08-d1", "G09-d1"}
-    assert "G03-d1" in caplog.text and "G10-d2" in caplog.text
+    assert ids == {f"G{n:02d}-d{d}" for n in range(1, 11) for d in (1, 2)}
     g01 = next(p for p in pts if p.point_id == "G01-d1")
-    assert (g01.lat, g01.lon, g01.expected_min_ff_kmph) == (25.1129, 55.199, 90)
+    assert (g01.lat, g01.lon, g01.expected_min_ff_kmph) == (25.1167, 55.192456, 90)
+    assert g01.direction_label == "towards Abu Dhabi (SW-bound)"
+    assert not any(p.verified for p in pts)  # verified only after a passing probe
 
 
 @pytest.mark.parametrize("mutate,fragment", [
