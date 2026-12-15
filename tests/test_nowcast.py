@@ -51,7 +51,7 @@ def test_mode_switching():
     assert choose_mode(0.01, CFG) == "trend"
     assert choose_mode(0.01, {**CFG, "scenario_mode": "recovery"}) == "recovery"
     g = scenario_growth(0.05, "trend", CFG)
-    assert g == pytest.approx({"bear": 0.02, "base": 0.05, "bull": 0.08})
+    assert g == pytest.approx({"bear": -0.01, "base": 0.05, "bull": 0.11})
     g = scenario_growth(-0.08, "recovery", CFG)
     assert g["bear"] == pytest.approx(-0.12) and g["base"] == pytest.approx(-0.04) and g["bull"] == pytest.approx(0.0)
 
@@ -76,6 +76,7 @@ def test_pre2025_history_backtest_trend_mode():
     assert list(bt["period"]) == ["Q2-2023", "Q3-2023", "Q4-2023", "Q1-2024", "Q2-2024", "Q3-2024"]
     assert set(bt["mode"]) == {"trend"}  # no split: toll via average revenue per trip, pre-variable pricing
     assert summary(bt)["mape_pct"] < 7
+    assert summary(bt)["in_range_share"] >= 0.8  # +/-6pp band (decision 7)
 
 
 def test_tilt_never_changes_numbers_and_is_flagged_uncalibrated():

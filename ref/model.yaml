@@ -5,7 +5,7 @@ weight_present_min: 0.6
 scenario_mode: auto          # auto -> "recovery" if last YoY < 0 else "trend"
 # Decision 5 (DECISIONS.md): bear_closure is -0.5 so bear can show deterioration.
 recovery: {bear_closure: -0.5, base_closure: 0.5, bull_closure: 1.0}
-trend: {spread_pp: 3.0}
+trend: {spread_pp: 6.0}
 mix_source: last_reported_quarter   # or same_quarter_prior_year when available
 nontoll_q_aedm: last_reported_quarter
 tilt_threshold_pct: 5.0

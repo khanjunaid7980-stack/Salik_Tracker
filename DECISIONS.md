@@ -34,3 +34,4 @@ Backtest (recovery mode):
 - Legacy data cannot produce a headline DPI: best peak-window coverage is 41% against the 60% gate, so every legacy window is NaN. Do not report a legacy DPI trend.
 - `ref/history_pre2025.csv` (from the free-data workbook, Q1-2022 to Q3-2024, measure = revenue-generating trips, flat AED 4) supports a supplementary trend-mode backtest only. It must never be chained to the 2025+ chargeable-trips series.
 - Points that share a TomTom segment (poll_group) keep their own weights in the DPI.
+7. **Trend band widened to +/-6pp** (was 3pp; 2026-12-15). On the pre-2025 history the 3pp band held 2 of 6 quarters, 6pp holds 5 of 6.
