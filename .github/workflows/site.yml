@@ -6,6 +6,10 @@ on:
   schedule:
     - cron: "43 */6 * * *"
   workflow_dispatch:
+  workflow_run:
+    # Scheduled runs have not been firing; rebuild whenever a collector run ends.
+    workflows: ["Collect Traffic Data"]
+    types: [completed]
   push:
     branches:
       - claude/salik-traffic-data-system-nODtX
