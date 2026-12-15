@@ -88,53 +88,53 @@ Severity key:
 
 ### A. Economics and model
 
-| ID | Issue | Evidence | Sev | Fix |
-|---|---|---|---|---|
-| A1 | The flow formula is `C*r*(2-r)`. It peaks at free flow, so an empty road reads as full. True Greenshields is `4*q_max*r*(1-r)`, which peaks at r = 0.5. The README contradicts the code. | `collector.py` `greenshields_flow`; hourly means in section 1 [V] | S1 | Remove speed-to-revenue conversion entirely (see A2). |
-| A2 | Speed alone cannot identify volume. Below capacity, speed stays near free flow whether 300 or 3,000 cars pass. TomTom's standard API has no counts, and its Traffic Volume API does not list the UAE (your notes). | 42% of readings have r >= 0.999; Al Safa and Jebel Ali average 0.997 [V] | S1 | Use speed for a **congestion signal**, never for absolute volume. |
-| A3 | The model targets the wrong quantity. Revenue should come from reported trips (anchor) plus a traffic signal (adjustment), not from physics. | Identity in section 2 [D] | S1 | Build the anchor-and-adjust nowcast (section 5). |
-| A4 | The 75% "chargeability" factor mixes concepts. Paying/total is about 65%, AED 0 trips are a separate 7.7%, and paired gates (Al Safa N/S, Al Mamzar N/S, once per hour per direction) cause much of the gap. | 9M 2026 mix [D] | S2 | Model the trip mix (peak, off-peak, zero) from reported data. Drop the flat factor. |
-| A5 | Per-gate "capacity" (2,400 or 3,600 vph) has no lane count, covers one direction only, and is applied to the wrong road at some gates. | Gate config [V] | S2 | Remove. The signal no longer needs capacity. |
-| A6 | Summing gates double-counts paired gates. | Paired rule (your notes) | S2 | Handled by modelling at network level from reported trips. |
-| A7 | The Ramadan stub returns a flat AED 4. In reality, Ramadan has AED 6 from 09:00-17:00 and a free window of 02:00-07:00. | `get_tariff` [V] | S2 | Build a versioned tariff calendar (section 5). |
-| A8 | No public holiday or event override. On a Sunday holiday, the normal Mon-Sat schedule applies (e.g. Eid Al Adha 2025). | Press [V] | S3 | Add `holidays.csv` override. |
-| A9 | The dashboard planned to compare a toll-only estimate with total reported revenue. That is not like-for-like. | `SALIK_REPORTED` comment [V] | S2 | Compare toll to toll and trips to trips. |
-| A10 | The full-year extrapolation ignores seasonality. Q3 is the summer trough and Q4 is the peak (Q4 2025 chargeable was +10.8% QoQ [D]). | `annual_revenue_table` [V] | S2 | Extrapolate by quarter using prior-year seasonality. |
+| ID | Issue | Evidence | Sev | Fix | Status |
+|---|---|---|---|---|---|
+| A1 | The flow formula is `C*r*(2-r)`. It peaks at free flow, so an empty road reads as full. True Greenshields is `4*q_max*r*(1-r)`, which peaks at r = 0.5. The README contradicts the code. | `collector.py` `greenshields_flow`; hourly means in section 1 [V] | S1 | Remove speed-to-revenue conversion entirely (see A2). | Fixed: speed-to-revenue conversion removed. |
+| A2 | Speed alone cannot identify volume. Below capacity, speed stays near free flow whether 300 or 3,000 cars pass. TomTom's standard API has no counts, and its Traffic Volume API does not list the UAE (your notes). | 42% of readings have r >= 0.999; Al Safa and Jebel Ali average 0.997 [V] | S1 | Use speed for a **congestion signal**, never for absolute volume. | Fixed: speed only feeds a congestion index and a tilt label. |
+| A3 | The model targets the wrong quantity. Revenue should come from reported trips (anchor) plus a traffic signal (adjustment), not from physics. | Identity in section 2 [D] | S1 | Build the anchor-and-adjust nowcast (section 5). | Fixed: anchor-and-adjust nowcast (`salik/nowcast.py`). |
+| A4 | The 75% "chargeability" factor mixes concepts. Paying/total is about 65%, AED 0 trips are a separate 7.7%, and paired gates (Al Safa N/S, Al Mamzar N/S, once per hour per direction) cause much of the gap. | 9M 2026 mix [D] | S2 | Model the trip mix (peak, off-peak, zero) from reported data. Drop the flat factor. | Fixed: mix taken from reported peak, offpeak and zero trips. |
+| A5 | Per-gate "capacity" (2,400 or 3,600 vph) has no lane count, covers one direction only, and is applied to the wrong road at some gates. | Gate config [V] | S2 | Remove. The signal no longer needs capacity. | Fixed: capacity removed. |
+| A6 | Summing gates double-counts paired gates. | Paired rule (your notes) | S2 | Handled by modelling at network level from reported trips. | Fixed: modelled at network level from reported trips. |
+| A7 | The Ramadan stub returns a flat AED 4. In reality, Ramadan has AED 6 from 09:00-17:00 and a free window of 02:00-07:00. | `get_tariff` [V] | S2 | Build a versioned tariff calendar (section 5). | Fixed: versioned tariff engine with Ramadan tables. |
+| A8 | No public holiday or event override. On a Sunday holiday, the normal Mon-Sat schedule applies (e.g. Eid Al Adha 2025). | Press [V] | S3 | Add `holidays.csv` override. | Partly fixed: override works; `holidays.csv` holds National Day only, a human must complete it. |
+| A9 | The dashboard planned to compare a toll-only estimate with total reported revenue. That is not like-for-like. | `SALIK_REPORTED` comment [V] | S2 | Compare toll to toll and trips to trips. | Fixed: toll compared with toll, trips with trips. |
+| A10 | The full-year extrapolation ignores seasonality. Q3 is the summer trough and Q4 is the peak (Q4 2025 chargeable was +10.8% QoQ [D]). | `annual_revenue_table` [V] | S2 | Extrapolate by quarter using prior-year seasonality. | Fixed: each quarter uses its own T-4 base. |
 
 ### B. Data collection
 
-| ID | Issue | Evidence | Sev | Fix |
-|---|---|---|---|---|
-| B1 | GitHub's scheduled triggers are best effort, so runs get throttled and delayed. | Aug: 570 runs, Nov: 90 runs; Dec: 1.4 polls/day [V] | S1 | Use a long-running loop job (one job polls for about 5h45m), queued with a concurrency group. |
-| B2 | Delayed runs land in the free window and exit, wasting the run. | 27 of the last 100 runs [V] | S2 | Solved by B1. Also align the free-window guard with the tariff calendar (Ramadan = 02:00-07:00). |
-| B3 | Sampling bias: the hour 00:00 has the most polls (155) and 06:00 the fewest (16). Saturdays and Sundays are over-represented. | [V] | S2 | Fixed 15-minute slots. Aggregate by hour x day-type cell with coverage thresholds. |
-| B4 | Gate coordinates appear mis-snapped. Al Barsha free flow is 35 km/h; Al Safa 68; Al Mamzar 55-61. All should be highway speeds. | Per-gate free-flow stats [V data, I cause] | S1 | Write a probe tool that logs `frc`, segment geometry and bearing. A human verifies each gate on a map. |
-| B5 | Al Safa South and Business Bay Crossing (live since 24 Nov 2024) are missing. "Al Safa" is ambiguous. | Gate list [V] | S2 | 10 gates in a config file. |
-| B6 | Only one direction per gate. The API snaps to a single carriageway. | 1 point per gate [V] | S2 | Two points per gate (one per carriageway), validated by segment bearing. |
-| B7 | Useful fields are discarded: `currentTravelTime`, `freeFlowTravelTime`, `roadClosure`, `frc`, segment coordinates. | `fetch_flow` [V] | S2 | Store all of them in the raw layer. |
-| B8 | The poll interval is too coarse for measuring congestion duration. | 30 min [V] | S3 | 15 min. That is 20 points x 76 slots = 1,520 calls/day, within the 2,500 quota. |
+| ID | Issue | Evidence | Sev | Fix | Status |
+|---|---|---|---|---|---|
+| B1 | GitHub's scheduled triggers are best effort, so runs get throttled and delayed. | Aug: 570 runs, Nov: 90 runs; Dec: 1.4 polls/day [V] | S1 | Use a long-running loop job (one job polls for about 5h45m), queued with a concurrency group. | Fixed in code (loop job plus concurrency). First scheduled run on the default branch to be confirmed. |
+| B2 | Delayed runs land in the free window and exit, wasting the run. | 27 of the last 100 runs [V] | S2 | Solved by B1. Also align the free-window guard with the tariff calendar (Ramadan = 02:00-07:00). | Fixed: guard follows the tariff calendar. |
+| B3 | Sampling bias: the hour 00:00 has the most polls (155) and 06:00 the fewest (16). Saturdays and Sundays are over-represented. | [V] | S2 | Fixed 15-minute slots. Aggregate by hour x day-type cell with coverage thresholds. | Fixed: 15-minute slots, coverage gate. |
+| B4 | Gate coordinates appear mis-snapped. Al Barsha free flow is 35 km/h; Al Safa 68; Al Mamzar 55-61. All should be highway speeds. | Per-gate free-flow stats [V data, I cause] | S1 | Write a probe tool that logs `frc`, segment geometry and bearing. A human verifies each gate on a map. | Partly fixed: 20 Street View points pass probe run 2 at both zooms. All still `verified: false`; G03-d1 has no confirmed gantry and G02-d2 is medium confidence. |
+| B5 | Al Safa South and Business Bay Crossing (live since 24 Nov 2024) are missing. "Al Safa" is ambiguous. | Gate list [V] | S2 | 10 gates in a config file. | Fixed: 10 gates configured. |
+| B6 | Only one direction per gate. The API snaps to a single carriageway. | 1 point per gate [V] | S2 | Two points per gate (one per carriageway), validated by segment bearing. | Fixed: d1 and d2 per gate, validated by bearing in the probe. |
+| B7 | Useful fields are discarded: `currentTravelTime`, `freeFlowTravelTime`, `roadClosure`, `frc`, segment coordinates. | `fetch_flow` [V] | S2 | Store all of them in the raw layer. | Fixed: all fields stored. |
+| B8 | The poll interval is too coarse for measuring congestion duration. | 30 min [V] | S3 | 15 min. That is 20 points x 76 slots = 1,520 calls/day, within the 2,500 quota. | Fixed: 15 minutes, shared segments polled once. |
 
 ### C. Data engineering and infrastructure
 
-| ID | Issue | Evidence | Sev | Fix |
-|---|---|---|---|---|
-| C1 | Raw data and derived numbers are mixed in one CSV, and there is no schema version. | `CSV_COLUMNS` [V] | S2 | Raw layer (API fields only) -> features layer -> model layer. |
-| C2 | One growing CSV plus `docs/index.html` is committed on every run, so git history bloats. | Repo is 2.45 MB after 8 months [V] | S3 | Daily partition files. Deploy Pages via an artifact, not commits. |
-| C3 | The branch name is hard-coded in the workflow, and the default branch is a `claude/...` branch. | `collect.yml` [V] | S3 | Use `${{ github.ref_name }}`. Optionally rename the default branch to `main` (human step). |
-| C4 | If all push retries fail, the job can still pass: the loop's last command is `git pull`, and the job does not exit non-zero. | `collect.yml` [V] | S3 | Fail loudly. Add a data-health check. |
-| C5 | No concurrency control. Overlapping runs can collide. | [V] | S3 | Add a `concurrency:` group. |
-| C6 | The API key is read at import, which breaks tests. Locally, error messages print the full URL including the key (GitHub masks it in Actions logs). | `os.environ[...]`, `print(exc)` [V] | S3 | Read lazily. Redact `key=` from logged errors. |
-| C7 | No tests, no pinned dependencies, and broad `except Exception`. | [V] | S3 | Add pytest, pin requirements, and record `http_status` and `error` per row. |
+| ID | Issue | Evidence | Sev | Fix | Status |
+|---|---|---|---|---|---|
+| C1 | Raw data and derived numbers are mixed in one CSV, and there is no schema version. | `CSV_COLUMNS` [V] | S2 | Raw layer (API fields only) -> features layer -> model layer. | Fixed: raw layer has API fields only. |
+| C2 | One growing CSV plus `docs/index.html` is committed on every run, so git history bloats. | Repo is 2.45 MB after 8 months [V] | S3 | Daily partition files. Deploy Pages via an artifact, not commits. | Partly fixed: raw data is daily partitions; Pages deploys from an artifact once the human switches Pages to "GitHub Actions". `docs/index.html` is kept until then. |
+| C3 | The branch name is hard-coded in the workflow, and the default branch is a `claude/...` branch. | `collect.yml` [V] | S3 | Use `${{ github.ref_name }}`. Optionally rename the default branch to `main` (human step). | Partly fixed: `github.ref_name` used; the default branch is still a `claude/...` branch (human step to rename). |
+| C4 | If all push retries fail, the job can still pass: the loop's last command is `git pull`, and the job does not exit non-zero. | `collect.yml` [V] | S3 | Fail loudly. Add a data-health check. | Fixed: final push failure exits non-zero. |
+| C5 | No concurrency control. Overlapping runs can collide. | [V] | S3 | Add a `concurrency:` group. | Fixed: concurrency group. |
+| C6 | The API key is read at import, which breaks tests. Locally, error messages print the full URL including the key (GitHub masks it in Actions logs). | `os.environ[...]`, `print(exc)` [V] | S3 | Read lazily. Redact `key=` from logged errors. | Fixed: lazy key, redacted errors. |
+| C7 | No tests, no pinned dependencies, and broad `except Exception`. | [V] | S3 | Add pytest, pin requirements, and record `http_status` and `error` per row. | Fixed: pytest, pinned requirements, status and error per row. |
 
 ### D. Dashboard (the site)
 
-| ID | Issue | Evidence | Sev | Fix |
-|---|---|---|---|---|
-| D1 | Headline revenue numbers (AED/hr, AED/day, annual run rate) are presented as estimates but are artefacts of A1-A3 and B1-B3. | `docs/index.html` [V] | S1 | Replace with a nowcast panel showing bear, base and bull ranges. |
-| D2 | False claims: "Auto-refreshes every 30 min" (no refresh tag; polling is 1-2 times a day) and "All 8 toll gates" (there are 10). | [V] | S3 | Show honest metadata: last successful poll, coverage %. |
-| D3 | False precision: veh/hr is shown to the unit. | [V] | S3 | Show congestion state and travel-time index instead. |
-| D4 | No data-health view, so the collapse in B1 went unnoticed for 3 months. | [V] | S2 | Add a coverage heatmap (hour x date) and an error-rate panel. |
-| D5 | No calibration view. | [V] | S2 | Add a table of reported vs model by quarter, and a backtest error. |
+| ID | Issue | Evidence | Sev | Fix | Status |
+|---|---|---|---|---|---|
+| D1 | Headline revenue numbers (AED/hr, AED/day, annual run rate) are presented as estimates but are artefacts of A1-A3 and B1-B3. | `docs/index.html` [V] | S1 | Replace with a nowcast panel showing bear, base and bull ranges. | Fixed in code: ranges only. Live after the Pages switch. |
+| D2 | False claims: "Auto-refreshes every 30 min" (no refresh tag; polling is 1-2 times a day) and "All 8 toll gates" (there are 10). | [V] | S3 | Show honest metadata: last successful poll, coverage %. | Fixed in code: honest metadata, no refresh claim. |
+| D3 | False precision: veh/hr is shown to the unit. | [V] | S3 | Show congestion state and travel-time index instead. | Fixed in code: congestion state and TTI. |
+| D4 | No data-health view, so the collapse in B1 went unnoticed for 3 months. | [V] | S2 | Add a coverage heatmap (hour x date) and an error-rate panel. | Fixed in code: coverage heatmap and error count. |
+| D5 | No calibration view. | [V] | S2 | Add a table of reported vs model by quarter, and a backtest error. | Fixed in code: reported vs model table and backtest. |
 
 ---
 
