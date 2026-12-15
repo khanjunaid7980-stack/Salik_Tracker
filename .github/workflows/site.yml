@@ -12,6 +12,7 @@ on:
     paths:
       - .github/workflows/site.yml
       - salik/site.py
+      - ref/**
 
 permissions:
   contents: read

@@ -52,11 +52,10 @@ def test_build_with_fixture_data_traces_to_json(tmp_path):
     assert "AED/hr" not in html and "All 8" not in html
 
 
-def test_unverified_points_flagged_amber(tmp_path):
+def test_verified_points_badge(tmp_path):
     payload = site.build(tmp_path / "o", raw_dir=tmp_path / "n", now=NOW, legacy_path=tmp_path / "x.csv")
-    assert payload["header"]["unverified_points"] == 20 - payload["header"]["verified_points"] > 0
-    html = (tmp_path / "o" / "index.html").read_text()
-    assert "pill warn" in html and "unverified" in html
+    assert payload["header"]["unverified_points"] == 0 and payload["header"]["verified_points"] == 20
+    assert "all points verified" in (tmp_path / "o" / "index.html").read_text()
 
 
 def test_clean_handles_nan_and_dates():

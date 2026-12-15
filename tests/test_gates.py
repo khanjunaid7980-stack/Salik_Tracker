@@ -28,8 +28,8 @@ def test_all_twenty_points_loaded():
     g01 = next(p for p in pts if p.point_id == "G01-d1")
     assert (g01.lat, g01.lon, g01.expected_min_ff_kmph) == (25.1167, 55.192456, 90)
     assert g01.direction_label == "towards Abu Dhabi (SW-bound)"
-    # verified only after a passing probe and a Street View check
-    assert {p.point_id for p in pts if p.verified} == {"G02-d2", "G03-d1"}
+    # verified = Street View confirmed at the gantry plus a passing probe at both zooms (probe run 2, 2026-12-15)
+    assert all(p.verified for p in pts)
 
 
 @pytest.mark.parametrize("mutate,fragment", [
