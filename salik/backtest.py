@@ -8,10 +8,11 @@ from salik.nowcast import SCENARIOS, nowcast_quarter
 from salik.reported import prior_year, shift_quarter
 
 
-def backtest(q: pd.DataFrame, cfg: dict, metric: str = "chargeable_m") -> pd.DataFrame:
+def backtest(q: pd.DataFrame, cfg: dict, metric: str = "chargeable_m", exclude: tuple[str, ...] = ()) -> pd.DataFrame:
     """One row per forecastable quarter. ``q`` = single-quarter rows (see ``reported.quarter_rows``).
 
     ``metric`` is ``chargeable_m`` (trips, millions) or ``toll_trips_path`` (AED m).
+    ``exclude`` skips quarters distorted by a network change (for example new gates).
     Columns: period, mode, actual, bear, base, bull, error_pct (base), in_range.
     Large errors in a shock quarter are information, not a bug.
     """
@@ -20,7 +21,7 @@ def backtest(q: pd.DataFrame, cfg: dict, metric: str = "chargeable_m") -> pd.Dat
     recs = []
     for p in q["period"]:
         last = shift_quarter(p, -1)
-        if p not in have or last not in have or prior_year(p) not in have or prior_year(last) not in have:
+        if p in exclude or p not in have or last not in have or prior_year(p) not in have or prior_year(last) not in have:
             continue
         nq = nowcast_quarter(q, p, last, cfg)
         act = float(q.loc[q["period"] == p, actual_col].iloc[0])

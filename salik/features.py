@@ -58,7 +58,7 @@ def _prepare(raw: pd.DataFrame, cal: Calendar) -> pd.DataFrame:
     df["date"] = slot.dt.date
     for c in ("current_speed_kmph", "freeflow_speed_kmph", "current_tt_s", "freeflow_tt_s", "road_closure"):
         df[c] = pd.to_numeric(df.get(c), errors="coerce")
-    err = df["error"].fillna("").astype(str) if "error" in df else pd.Series("", index=df.index)
+    err = df["error"].astype("object").fillna("").astype(str) if "error" in df else pd.Series("", index=df.index)
     df["valid"] = (err == "") & (df["current_speed_kmph"] > 0) & (df["freeflow_speed_kmph"] > 0)
     # Re-derive the window from the tariff engine so legacy rows (no window column) work.
     df["window"] = [window(s.to_pydatetime().replace(tzinfo=DUBAI_TZ), cal) for s in slot]

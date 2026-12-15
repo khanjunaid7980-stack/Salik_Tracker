@@ -10,3 +10,4 @@ Q4-2023,2023-10-01,2023-12-31,156.4,123.1,,,,492.9,563,true,workbook,
 Q1-2024,2024-01-01,2024-03-31,156,122.8,,,,491.1,562.1,true,workbook,Toll fees and revenue derived: H1 2024 less Q2 2024
 Q2-2024,2024-04-01,2024-06-30,147.9,115.7,,,,462.7,532.7,true,workbook,
 Q3-2024,2024-07-01,2024-09-30,150.5,117.1,,,,468.4,546.1,true,workbook,
+Q4-2024,2024-10-01,2024-12-31,183.8,142.6,,,,570.2,651,true,workbook,Two new gates live from 24 Nov 2024; excluded from the backtest

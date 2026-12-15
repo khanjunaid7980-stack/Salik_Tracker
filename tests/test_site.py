@@ -55,7 +55,8 @@ def test_build_with_fixture_data_traces_to_json(tmp_path):
 def test_unverified_points_flagged_amber(tmp_path):
     payload = site.build(tmp_path / "o", raw_dir=tmp_path / "n", now=NOW, legacy_path=tmp_path / "x.csv")
     assert payload["header"]["unverified_points"] == 20 - payload["header"]["verified_points"] > 0
-    assert 'class="amber"' in (tmp_path / "o" / "index.html").read_text()
+    html = (tmp_path / "o" / "index.html").read_text()
+    assert "pill warn" in html and "unverified" in html
 
 
 def test_clean_handles_nan_and_dates():
@@ -63,3 +64,25 @@ def test_clean_handles_nan_and_dates():
     from datetime import date
     assert site._clean({"a": float("nan"), "b": np.float64(1.5), "c": date(2026, 1, 2), "d": [np.int64(3)]}) == \
         {"a": None, "b": 1.5, "c": "2026-01-02", "d": [3]}
+
+
+def test_empty_states_and_series(tmp_path):
+    payload = site.build(tmp_path / "o", raw_dir=tmp_path / "n", now=NOW, legacy_path=tmp_path / "x.csv")
+    html = (tmp_path / "o" / "index.html").read_text()
+    assert "No collected data yet" in html and "No DPI yet" in html
+    assert payload["dow_hour"]["has_data"] is False
+    periods = [r["period"] for r in payload["series"]]
+    assert periods[0] == "Q1-2022" and periods[-1] == "Q3-2026" and len(periods) == 19 and "Q4-2024" in periods
+    regimes = {b["regime"] for b in payload["backtest_all"]}
+    assert regimes == {"pre-2025 history, trend mode", "2025+ reported, recovery mode"}
+    assert payload["nowcast"]["toll"]["base"] == payload["nowcast"]["quarter"]["scenarios"]["base"]["toll_trips_path"]
+
+
+def test_heatmap_fills_when_data_exists(tmp_path):
+    raw = tmp_path / "raw"
+    write_day(raw, [row("G01-d1", 8, 0, 40), row("G01-d1", 8, 15, 90)])  # Mon 08:00 hour: 1 of 2 slots congested
+    payload = site.build(tmp_path / "o", raw_dir=raw, now=NOW, legacy_path=tmp_path / "x.csv")
+    dh = payload["dow_hour"]
+    assert dh["has_data"] and dh["share"][0][8] == 0.5 and dh["share"][0][9] is None
+    assert "No collected data yet" not in (tmp_path / "o" / "index.html").read_text()
+    assert next(g for g in payload["gates"] if g["point_id"] == "G01-d1")["segment_group"] == "SZR-d1-A"

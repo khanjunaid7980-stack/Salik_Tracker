@@ -72,7 +72,7 @@ def test_backtest_values_match_decisions_log():
 
 def test_pre2025_history_backtest_trend_mode():
     h = quarter_rows(load_reported("ref/history_pre2025.csv"))
-    bt = backtest(h, CFG)
+    bt = backtest(h, CFG, exclude=("Q4-2024",))
     assert list(bt["period"]) == ["Q2-2023", "Q3-2023", "Q4-2023", "Q1-2024", "Q2-2024", "Q3-2024"]
     assert set(bt["mode"]) == {"trend"}  # no split: toll via average revenue per trip, pre-variable pricing
     assert summary(bt)["mape_pct"] < 7
