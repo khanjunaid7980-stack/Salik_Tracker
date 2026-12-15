@@ -17,18 +17,19 @@ def test_real_gates_yaml_validates(cfg):
     assert {g["gate_id"]: g["pair_id"] for g in cfg["gates"] if g["pair_id"]} == {
         "G02": "SAFA", "G03": "SAFA", "G08": "MAMZAR", "G09": "MAMZAR"}
     assert all(g["weight"] == 1.0 for g in cfg["gates"])
-    assert all(p["verified"] is False and p["zoom"] == 10
+    assert all(isinstance(p["verified"], bool) and p["zoom"] == 10
                for g in cfg["gates"] for p in g["points"].values())
 
 
-def test_all_twenty_points_loaded_unverified():
+def test_all_twenty_points_loaded():
     pts = load_points()
     ids = {p.point_id for p in pts}
     assert ids == {f"G{n:02d}-d{d}" for n in range(1, 11) for d in (1, 2)}
     g01 = next(p for p in pts if p.point_id == "G01-d1")
     assert (g01.lat, g01.lon, g01.expected_min_ff_kmph) == (25.1167, 55.192456, 90)
     assert g01.direction_label == "towards Abu Dhabi (SW-bound)"
-    assert not any(p.verified for p in pts)  # verified only after a passing probe
+    # verified only after a passing probe and a Street View check
+    assert {p.point_id for p in pts if p.verified} == {"G02-d2", "G03-d1"}
 
 
 @pytest.mark.parametrize("mutate,fragment", [

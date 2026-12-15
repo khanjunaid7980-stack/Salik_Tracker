@@ -54,7 +54,7 @@ def test_build_with_fixture_data_traces_to_json(tmp_path):
 
 def test_unverified_points_flagged_amber(tmp_path):
     payload = site.build(tmp_path / "o", raw_dir=tmp_path / "n", now=NOW, legacy_path=tmp_path / "x.csv")
-    assert payload["header"]["unverified_points"] == 20
+    assert payload["header"]["unverified_points"] == 20 - payload["header"]["verified_points"] > 0
     assert 'class="amber"' in (tmp_path / "o" / "index.html").read_text()
 
 
