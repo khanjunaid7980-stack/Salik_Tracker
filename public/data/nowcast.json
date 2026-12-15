@@ -1,0 +1,147 @@
+{
+  "nowcast": {
+    "target": "Q4-2026",
+    "quarter": {
+      "target": "Q4-2026",
+      "last_reported": "Q3-2026",
+      "mode": "recovery",
+      "g_last": {
+        "chargeable": -0.07490144546649136,
+        "toll": -0.07522460788792462
+      },
+      "mix_source": "Q3-2026",
+      "nontoll_aedm": 98.0,
+      "scenarios": {
+        "bear": {
+          "growth_chargeable": -0.11235216819973703,
+          "growth_toll": -0.11283691183188693,
+          "chargeable_m": 149.65742444152434,
+          "peak_m": 55.69637102795366,
+          "offpeak_m": 78.01743575289693,
+          "toll_trips_path": 646.2479691793096,
+          "toll_toll_path": 641.6850616719961,
+          "paths_gap_pct": 0.7110820836976117,
+          "paths_flag": false,
+          "total_rev": 744.2479691793096
+        },
+        "base": {
+          "growth_chargeable": -0.03745072273324568,
+          "growth_toll": -0.03761230394396231,
+          "chargeable_m": 162.28580814717478,
+          "peak_m": 60.3961388274997,
+          "offpeak_m": 84.60069828126868,
+          "toll_trips_path": 700.779626090073,
+          "toll_toll_path": 696.095020557332,
+          "paths_gap_pct": 0.6729836293025482,
+          "paths_flag": false,
+          "total_rev": 798.779626090073
+        },
+        "bull": {
+          "growth_chargeable": -0.0,
+          "growth_toll": -0.0,
+          "chargeable_m": 168.6,
+          "peak_m": 62.746022727272724,
+          "offpeak_m": 87.89232954545454,
+          "toll_trips_path": 728.0454545454545,
+          "toll_toll_path": 723.3,
+          "paths_gap_pct": 0.6560838580747408,
+          "paths_flag": false,
+          "total_rev": 826.0454545454545
+        }
+      }
+    },
+    "fy": {
+      "year": 2026,
+      "ytd_reported": 2117.0,
+      "total_rev": {
+        "bear": 2861.2479691793096,
+        "base": 2915.779626090073,
+        "bull": 2943.0454545454545
+      },
+      "quarters": {
+        "Q4-2026": {
+          "target": "Q4-2026",
+          "last_reported": "Q3-2026",
+          "mode": "recovery",
+          "g_last": {
+            "chargeable": -0.07490144546649136,
+            "toll": -0.07522460788792462
+          },
+          "mix_source": "Q3-2026",
+          "nontoll_aedm": 98.0,
+          "scenarios": {
+            "bear": {
+              "growth_chargeable": -0.11235216819973703,
+              "growth_toll": -0.11283691183188693,
+              "chargeable_m": 149.65742444152434,
+              "peak_m": 55.69637102795366,
+              "offpeak_m": 78.01743575289693,
+              "toll_trips_path": 646.2479691793096,
+              "toll_toll_path": 641.6850616719961,
+              "paths_gap_pct": 0.7110820836976117,
+              "paths_flag": false,
+              "total_rev": 744.2479691793096
+            },
+            "base": {
+              "growth_chargeable": -0.03745072273324568,
+              "growth_toll": -0.03761230394396231,
+              "chargeable_m": 162.28580814717478,
+              "peak_m": 60.3961388274997,
+              "offpeak_m": 84.60069828126868,
+              "toll_trips_path": 700.779626090073,
+              "toll_toll_path": 696.095020557332,
+              "paths_gap_pct": 0.6729836293025482,
+              "paths_flag": false,
+              "total_rev": 798.779626090073
+            },
+            "bull": {
+              "growth_chargeable": -0.0,
+              "growth_toll": -0.0,
+              "chargeable_m": 168.6,
+              "peak_m": 62.746022727272724,
+              "offpeak_m": 87.89232954545454,
+              "toll_trips_path": 728.0454545454545,
+              "toll_toll_path": 723.3,
+              "paths_gap_pct": 0.6560838580747408,
+              "paths_flag": false,
+              "total_rev": 826.0454545454545
+            }
+          }
+        }
+      },
+      "prior_fy_total": 3096.9,
+      "base_vs_prior_fy_pct": -5.848441147919758
+    },
+    "tilt": {
+      "label": "no data",
+      "delta_dpi_pct": null,
+      "weeks_compared": 0,
+      "uncalibrated": true,
+      "changes_numbers": false,
+      "basis": "QoQ, not seasonally adjusted"
+    }
+  },
+  "backtest": [
+    {
+      "period": "Q2-2026",
+      "mode": "recovery",
+      "actual": 132.8,
+      "bear": 141.81025965801138,
+      "base": 154.2034198860038,
+      "bull": 160.4,
+      "error_pct": 16.11703304668959,
+      "in_range": false
+    },
+    {
+      "period": "Q3-2026",
+      "mode": "recovery",
+      "actual": 140.8,
+      "bear": 112.91645885286785,
+      "base": 139.10548628428927,
+      "bull": 152.2,
+      "error_pct": -1.2034898549082018,
+      "in_range": true
+    }
+  ],
+  "generated_at": "2026-12-15T13:41:19.611626+00:00"
+}

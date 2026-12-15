@@ -27,3 +27,10 @@ Backtest (recovery mode):
 |---|---|---|---|---|---|
 | Q2-2026 | 141.8 | 154.2 | 160.4 | 132.8 | no |
 | Q3-2026 | 112.9 | 139.1 | 152.2 | 140.8 | yes |
+
+## Phases 3 and 4 build notes (2026-12-15)
+- Phase 3 (features, DPI) and Phase 4 (nowcast, backtest) were built together. `ref/model.yaml` holds all parameters; bear_closure is -0.5 per decision 5.
+- The Q4-2026 worked example and the Q2/Q3-2026 backtest reproduce the numbers above to 0.1.
+- Legacy data cannot produce a headline DPI: best peak-window coverage is 41% against the 60% gate, so every legacy window is NaN. Do not report a legacy DPI trend.
+- `ref/history_pre2025.csv` (from the free-data workbook, Q1-2022 to Q3-2024, measure = revenue-generating trips, flat AED 4) supports a supplementary trend-mode backtest only. It must never be chained to the 2025+ chargeable-trips series.
+- Points that share a TomTom segment (poll_group) keep their own weights in the DPI.
