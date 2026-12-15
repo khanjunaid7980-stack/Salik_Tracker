@@ -50,11 +50,11 @@ gates:
       d2:
         lat: 25.193449
         lon: 55.261872
-        # Street View Feb 2026 official pano -4vZzPf0Mi7jsYmoX79giA (13 m west of the earlier point); verified after probe re-run
+        # Street View Feb 2026 official pano -4vZzPf0Mi7jsYmoX79giA (13 m west of the earlier point); probe re-run passed at both zooms
         zoom: 10
         direction_label: "towards Sharjah (NE-bound)"
         expected_bearing_deg: null
-        verified: false
+        verified: true
         poll_group: SZR-d2-B  # same TomTom segment in probe run 2; polled once
   - gate_id: G03
     name: Al Safa South
@@ -64,9 +64,9 @@ gates:
     weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
     points:
       d1:
-        lat: 25.178420
-        lon: 55.247300
-        # Street View Feb 2026 official pano cZhhsH-QGeuv4jY3jzqxzg; gantry about 205 m NE of the Sharjah-bound one, so G03 tolls both directions; verified after probe re-run
+        lat: 25.178148
+        lon: 55.247040
+        # Street View Feb 2026 official pano cZhhsH-QGeuv4jY3jzqxzg; gantry about 205 m NE of the Sharjah-bound one, so G03 tolls both directions. Gantry pano position 25.178420, 55.247300 snapped to the exit ramp (FRC3), so the poll point is 40 m SW along the carriageway
         zoom: 10
         direction_label: "towards Abu Dhabi (SW-bound)"
         expected_bearing_deg: null
