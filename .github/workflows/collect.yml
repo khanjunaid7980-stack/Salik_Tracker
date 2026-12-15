@@ -9,6 +9,12 @@ on:
   schedule:
     - cron: "17 */3 * * *"
   workflow_dispatch:
+  push:
+    # A push that edits this workflow starts a run, so collection can be kicked off without the API.
+    branches:
+      - claude/salik-traffic-data-system-nODtX
+    paths:
+      - .github/workflows/collect.yml
 
 permissions:
   contents: write # commit and push data/raw
