@@ -1,15 +1,9 @@
 name: Probe Gates
 
-# Manual run, or automatic on a push that changes ref/gates.yaml (so the probe
-# can run from the working branch without merging to the default branch).
+# Manual only: a probe costs about 40 TomTom calls that the monthly cap cannot see, so a config edit
+# must not start one. Run it from the Actions tab after changing coordinates in ref/gates.yaml.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - claude/amazing-hamilton-8dqmjj
-      - claude/salik-traffic-data-system-nODtX
-    paths:
-      - ref/gates.yaml
 
 permissions:
   contents: read

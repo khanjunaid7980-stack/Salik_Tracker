@@ -1,5 +1,6 @@
 # probe run 1
 # Salik gates: 10 gates x 2 carriageway points (d1, d2).
+# weight = the gate's paid trips; busy gates are polled twice as often (salik/schedule.py).
 # Every point is Street View confirmed at the gantry and passed probe run 2 at both zooms (2026-12-15); G03-d1 polls the mainline lane about 200 m from its gantry.
 # Legacy coordinates (from the old collector) may be mis-snapped (AUDIT B4).
 # zoom: TomTom flowSegmentData zoom level, 10 matches the legacy collector. Decide after the probe.
@@ -11,7 +12,8 @@ gates:
     road: Sheikh Zayed Road
     pair_id: null
     expected_min_ff_kmph: 90
-    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    weight: 20.8  # Q3-2026 paid trips, million (Salik 9M-2026 presentation, gate slide)
+    busy: true
     points:
       d1:
         lat: 25.116700
@@ -36,7 +38,8 @@ gates:
     road: Sheikh Zayed Road
     pair_id: SAFA
     expected_min_ff_kmph: 90
-    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    weight: 12.6  # Q3-2026 paid trips, million (Salik 9M-2026 presentation, gate slide)
+    busy: true
     points:
       d1:
         lat: 25.194021
@@ -61,7 +64,8 @@ gates:
     road: Sheikh Zayed Road
     pair_id: SAFA
     expected_min_ff_kmph: 90
-    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    weight: 16.7  # Q3-2026 paid trips, million (Salik 9M-2026 presentation, gate slide)
+    busy: true
     points:
       d1:
         lat: 25.176985
@@ -86,7 +90,8 @@ gates:
     road: Sheikh Zayed Road
     pair_id: null
     expected_min_ff_kmph: 90
-    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    weight: 10.1  # Q3-2026 paid trips, million (Salik 9M-2026 presentation, gate slide)
+    busy: false
     points:
       d1:
         lat: 25.027964
@@ -110,7 +115,8 @@ gates:
     road: Al Garhoud Bridge
     pair_id: null
     expected_min_ff_kmph: 70
-    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    weight: 19.7  # Q3-2026 paid trips, million (Salik 9M-2026 presentation, gate slide)
+    busy: true
     points:
       d1:
         lat: 25.231176
@@ -133,7 +139,8 @@ gates:
     road: Al Maktoum Bridge
     pair_id: null
     expected_min_ff_kmph: 50
-    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    weight: 10.5  # Q3-2026 paid trips, million (Salik 9M-2026 presentation, gate slide)
+    busy: false
     points:
       d1:
         lat: 25.253995
@@ -156,7 +163,8 @@ gates:
     road: Airport Tunnel
     pair_id: null
     expected_min_ff_kmph: 50
-    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    weight: 6.2  # Q3-2026 paid trips, million (Salik 9M-2026 presentation, gate slide)
+    busy: false
     points:
       d1:
         lat: 25.249242
@@ -179,7 +187,8 @@ gates:
     road: Al Ittihad Road
     pair_id: MAMZAR
     expected_min_ff_kmph: 75
-    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    weight: 11.4  # Q3-2026 paid trips, million (Salik 9M-2026 presentation, gate slide)
+    busy: true
     points:
       d1:
         lat: 25.297728
@@ -204,7 +213,8 @@ gates:
     road: Al Ittihad Road
     pair_id: MAMZAR
     expected_min_ff_kmph: 75
-    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    weight: 8.7  # Q3-2026 paid trips, million (Salik 9M-2026 presentation, gate slide)
+    busy: true
     points:
       d1:
         lat: 25.286189
@@ -229,7 +239,8 @@ gates:
     road: Al Khail Road
     pair_id: null
     expected_min_ff_kmph: 80
-    weight: 1.0  # TODO(human): replace with gate trip shares if Salik's annual report discloses them
+    weight: 14.1  # Q3-2026 paid trips, million (Salik 9M-2026 presentation, gate slide)
+    busy: true
     points:
       d1:
         lat: 25.224220

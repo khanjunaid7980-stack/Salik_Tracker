@@ -4,9 +4,10 @@ import pytest
 
 from salik import collector, tomtom
 from salik.collector import (
-    RAW_COLUMNS, calls_used, collect_slot, raw_path, read_day, run_loop, slot_floor,
+    RAW_COLUMNS, calls_used, collect_slot, may_start_run, month_calls, raw_path, read_day, run_loop,
+    run_slot, slot_floor,
 )
-from salik.config import DAILY_CALL_BUDGET, DUBAI_TZ
+from salik.config import DUBAI_TZ, MONTHLY_HARD_CAP, MONTHLY_SOFT_CAP
 from tests.conftest import dubai
 from tests.helpers import FakeClock, FakeFetch, make_points
 
@@ -37,23 +38,6 @@ def test_raw_columns_include_attempts_and_no_revenue():
 def test_partition_uses_dubai_date(tmp_path):
     # 00:15 Dubai is 20:15 UTC on the previous day
     assert raw_path(tmp_path, dubai(2026, 12, 7, 0, 15)) == tmp_path / "2026" / "12" / "2026-12-07.csv"
-
-
-# ---- free window -----------------------------------------------------------
-def test_free_window_skipped_normal_day(tmp_path, cal):
-    f = FakeFetch()
-    r = collect_slot(dubai(2026, 12, 7, 3, 0), make_points(), cal, raw_dir=tmp_path, fetch=f)
-    assert r.skipped == "free_window" and f.calls == 0 and not list(tmp_path.rglob("*.csv"))
-
-
-def test_free_window_follows_ramadan(tmp_path, cal):
-    pts = make_points(2)
-    # Ramadan Tuesday 2030-01-08: free is 02:00-07:00, so 01:15 is collected and 06:30 is not
-    assert collect_slot(dubai(2030, 1, 8, 1, 15), pts, cal, raw_dir=tmp_path, fetch=FakeFetch()).polled == 2
-    assert collect_slot(dubai(2030, 1, 8, 6, 30), pts, cal, raw_dir=tmp_path, fetch=FakeFetch()).skipped == "free_window"
-    # Same clock times on a normal day are the reverse
-    assert collect_slot(dubai(2026, 12, 8, 1, 15), pts, cal, raw_dir=tmp_path, fetch=FakeFetch()).skipped == "free_window"
-    assert collect_slot(dubai(2026, 12, 8, 6, 30), pts, cal, raw_dir=tmp_path, fetch=FakeFetch()).polled == 2
 
 
 # ---- rows ------------------------------------------------------------------
@@ -129,7 +113,7 @@ def test_missing_key_is_fatal_not_an_error_row(tmp_path, cal):
         collect_slot(dubai(2026, 12, 7, 12, 0), make_points(1), cal, raw_dir=tmp_path, fetch=FakeFetch(script))
 
 
-# ---- quota: counts calls, never rows ---------------------------------------
+# ---- quota: monthly, counts calls, never rows -----------------------------
 def seed_day(tmp_path, slot, n_rows, attempts):
     path = raw_path(tmp_path, slot)
     for i in range(n_rows):
@@ -138,68 +122,85 @@ def seed_day(tmp_path, slot, n_rows, attempts):
         collector.append_row(path, row)
 
 
-def test_budget_constant():
-    assert DAILY_CALL_BUDGET == 2300
+def test_cap_constants():
+    assert (MONTHLY_SOFT_CAP, MONTHLY_HARD_CAP) == (19_000, 20_000)
 
 
-def test_quota_counts_attempts_not_rows(tmp_path, cal):
-    slot = dubai(2026, 12, 7, 12, 0)
-    seed_day(tmp_path, slot, n_rows=5, attempts=3)  # 5 rows but 15 calls
-    assert calls_used(read_day(raw_path(tmp_path, slot))) == 15
-    f = FakeFetch()
-    # Counting rows would allow it (5 + 2 <= 16); counting calls forbids it (15 + 2 > 16).
-    r = collect_slot(slot, make_points(2), cal, raw_dir=tmp_path, fetch=f, budget=16)
-    assert r.skipped == "quota" and f.calls == 0
+def test_month_count_sums_attempts_across_days_and_series(tmp_path):
+    raw, old = tmp_path / "raw", tmp_path / "old8"
+    seed_day(raw, dubai(2026, 12, 1, 12, 0), n_rows=5, attempts=3)
+    seed_day(raw, dubai(2026, 12, 7, 12, 0), n_rows=2, attempts=1)
+    seed_day(old, dubai(2026, 12, 7, 12, 0), n_rows=4, attempts=1)
+    seed_day(raw, dubai(2026, 11, 30, 12, 0), n_rows=10, attempts=3)  # last month does not count
+    assert month_calls(dubai(2026, 12, 20, 9, 0), [raw, old]) == 21
+    assert month_calls(dubai(2027, 1, 1, 6, 0), [raw, old]) == 0
 
 
-def test_retries_push_count_over_the_limit(tmp_path, cal):
+def test_no_new_run_from_the_soft_cap(tmp_path):
+    seed_day(tmp_path, dubai(2026, 12, 7, 12, 0), n_rows=5, attempts=1)
+    now = dubai(2026, 12, 8, 6, 0)
+    assert may_start_run(now, [tmp_path], soft_cap=6)
+    assert not may_start_run(now, [tmp_path], soft_cap=5)
+    assert may_start_run(dubai(2027, 1, 1, 6, 0), [tmp_path], soft_cap=5)  # the month reset
+
+
+def test_hard_cap_is_never_passed_even_by_retries(tmp_path, cal):
     pts, f = make_points(3), FakeFetch(err(500))
-    budget = 6  # three points x three attempts would need 9 calls
-    s1 = collect_slot(dubai(2026, 12, 7, 12, 0), pts, cal, raw_dir=tmp_path, fetch=f,
-                      budget=budget, sleep=NOSLEEP)
-    assert f.calls == 6 and s1.skipped == "quota" and s1.polled == 2  # third point never called
-    rows = read_day(raw_path(tmp_path, dubai(2026, 12, 7, 12, 0)))
-    assert len(rows) == 2 and calls_used(rows) == 6
-    # Next slot the same day: the guard sees 6 calls used (only 2 rows) and refuses.
-    s2 = collect_slot(dubai(2026, 12, 7, 12, 15), pts, cal, raw_dir=tmp_path, fetch=f,
-                      budget=budget, sleep=NOSLEEP)
-    assert s2.skipped == "quota" and f.calls == 6
-
-
-def test_retry_cut_short_when_budget_runs_out(tmp_path, cal):
-    f = FakeFetch(err(500))
     slot = dubai(2026, 12, 7, 12, 0)
-    collect_slot(slot, make_points(1), cal, raw_dir=tmp_path, fetch=f, budget=2, sleep=NOSLEEP)
-    (row,) = read_day(raw_path(tmp_path, slot))
-    assert f.calls == 2 and row["attempts"] == "2" and row["http_status"] == "500"
+    r = collect_slot(slot, pts, cal, raw_dir=tmp_path, fetch=f, calls_left=6, sleep=NOSLEEP)
+    assert f.calls == 6 and r.skipped == "quota" and r.polled == 2  # third point never called
+    assert calls_used(read_day(raw_path(tmp_path, slot))) == 6
 
 
-def test_quota_is_per_dubai_day(tmp_path, cal):
-    yesterday = dubai(2026, 12, 6, 12, 0)
-    seed_day(tmp_path, yesterday, n_rows=10, attempts=3)
+def test_run_slot_shares_one_cap_between_both_series(tmp_path, cal):
+    raw, old = tmp_path / "raw", tmp_path / "old8"
+    seed_day(raw, dubai(2026, 12, 1, 12, 0), n_rows=10, attempts=1)
     f = FakeFetch()
-    assert collect_slot(dubai(2026, 12, 7, 12, 0), make_points(2), cal, raw_dir=tmp_path,
-                        fetch=f, budget=5).polled == 2
+    results = run_slot(dubai(2026, 12, 7, 16, 0), make_points(2), cal, raw_dir=raw, fetch=f,
+                       old_points=make_points(2), old_dir=old, hard_cap=13)
+    assert f.calls == 2 and [r.skipped for r in results] == [None, "quota"]
+
+
+def test_old_points_go_to_their_own_folder_only_on_weekday_evenings(tmp_path, cal):
+    raw, old = tmp_path / "raw", tmp_path / "old8"
+    common = dict(raw_dir=raw, fetch=FakeFetch(), old_points=make_points(1), old_dir=old)
+    run_slot(dubai(2026, 12, 7, 17, 30), make_points(2), cal, **common)  # Monday evening
+    run_slot(dubai(2026, 12, 7, 12, 0), make_points(2), cal, **common)   # Monday noon
+    run_slot(dubai(2026, 12, 12, 17, 0), make_points(2), cal, **common)  # Saturday evening
+    assert [r["slot_dubai"][11:16] for r in read_day(raw_path(old, dubai(2026, 12, 7, 12, 0)))] == ["17:30"]
+    assert not raw_path(old, dubai(2026, 12, 12, 12, 0)).exists()
 
 
 # ---- loop mode -------------------------------------------------------------
 def test_loop_polls_each_slot_and_syncs(tmp_path, cal):
-    clock = FakeClock(dubai(2026, 12, 7, 10, 2))  # within 120 s of the 10:00 boundary: poll it now
+    clock = FakeClock(dubai(2026, 12, 7, 7, 2))  # within the grace of the 07:00 boundary: poll it now
     f, syncs = FakeFetch(), []
     code = run_loop(make_points(2), cal, raw_dir=tmp_path, fetch=f, max_minutes=30, git_sync_minutes=10,
                     clock=clock.now, sleep=clock.sleep, sync=lambda d: syncs.append(clock.now()))
-    rows = read_day(raw_path(tmp_path, dubai(2026, 12, 7, 10, 0)))
-    assert code == 0 and f.calls == 6  # slots 10:00, 10:15, 10:30
-    assert sorted({r["slot_dubai"][11:16] for r in rows}) == ["10:00", "10:15", "10:30"]
+    rows = read_day(raw_path(tmp_path, dubai(2026, 12, 7, 7, 0)))
+    assert code == 0 and f.calls == 6  # slots 07:00, 07:15, 07:30
+    assert sorted({r["slot_dubai"][11:16] for r in rows}) == ["07:00", "07:15", "07:30"]
     assert len(syncs) >= 2  # at least one periodic sync plus the final one
 
 
+def test_loop_saves_the_call_before_syncing_and_survives_a_failure(tmp_path, cal):
+    clock, order = FakeClock(dubai(2026, 12, 7, 10, 0)), []
+
+    def broken():
+        order.append("save")
+        raise RuntimeError("bad call file")
+    code = run_loop(make_points(1), cal, raw_dir=tmp_path, fetch=FakeFetch(), max_minutes=1,
+                    git_sync_minutes=60, clock=clock.now, sleep=clock.sleep,
+                    before_sync=broken, sync=lambda d: order.append("sync"))
+    assert code == 0 and order == ["save", "sync"]
+
+
 def test_loop_waits_for_next_boundary_when_started_mid_slot(tmp_path, cal):
-    clock = FakeClock(dubai(2026, 12, 7, 10, 5))
+    clock = FakeClock(dubai(2026, 12, 7, 7, 8))  # past the 7-minute grace
     run_loop(make_points(1), cal, raw_dir=tmp_path, fetch=FakeFetch(), max_minutes=12,
              git_sync_minutes=None, clock=clock.now, sleep=clock.sleep)
-    rows = read_day(raw_path(tmp_path, dubai(2026, 12, 7, 10, 0)))
-    assert [r["slot_dubai"][11:16] for r in rows] == ["10:15"]
+    rows = read_day(raw_path(tmp_path, dubai(2026, 12, 7, 7, 0)))
+    assert [r["slot_dubai"][11:16] for r in rows] == ["07:15"]
 
 
 def test_loop_final_sync_failure_exits_nonzero(tmp_path, cal):
@@ -258,8 +259,9 @@ def test_main_loop_returns_1_when_final_push_fails(monkeypatch, tmp_path):
         raise collector.GitSyncError("push rejected")
     monkeypatch.setattr(collector, "git_sync", bad)
     monkeypatch.setattr(collector, "_make_fetch", lambda: FakeFetch())  # never touch the network
+    monkeypatch.setattr(collector, "CALLS_CSV", tmp_path / "calls.csv")  # nor the repo's data
     assert collector.main(["--loop", "--max-minutes", "0", "--git-sync-minutes", "60",
-                           "--raw-dir", str(tmp_path)]) == 1
+                           "--raw-dir", str(tmp_path), "--old-dir", str(tmp_path / "old8")]) == 1
 
 
 # ---- poll groups (shared TomTom segments) -----------------------------------
@@ -290,4 +292,15 @@ def test_poll_group_error_is_copied_and_quota_uses_groups(tmp_path, cal):
     rows = read_day(raw_path(tmp_path, dubai(2026, 12, 7, 14, 0)))
     assert all(x["error"] and x["http_status"] == "404" for x in rows)
     # 3 points but 1 group: fits a 1-call budget
-    assert collect_slot(dubai(2026, 12, 7, 14, 15), pts, cal, raw_dir=tmp_path / "b", fetch=FakeFetch(), budget=1).polled == 3
+    assert collect_slot(dubai(2026, 12, 7, 14, 15), pts, cal, raw_dir=tmp_path / "b", fetch=FakeFetch(), calls_left=1).polled == 3
+
+
+def test_capped_month_starts_nothing_and_tells_the_workflow(monkeypatch, tmp_path):
+    seed_day(tmp_path, collector.utcnow(), n_rows=1, attempts=MONTHLY_SOFT_CAP)
+    out = tmp_path / "gh_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    monkeypatch.setenv("TOMTOM_API_KEY", SECRET)
+    monkeypatch.setattr(collector, "_make_fetch", lambda: pytest.fail("a capped month must not poll"))
+    args = ["--raw-dir", str(tmp_path), "--old-dir", str(tmp_path / "old8")]
+    assert collector.main(["--check-cap", *args]) == 0 and out.read_text() == "open=false\n"
+    assert collector.main(["--loop", *args]) == 0

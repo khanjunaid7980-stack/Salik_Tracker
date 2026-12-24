@@ -1,10 +1,9 @@
 name: Collect Traffic Data
 
-# One long-running loop job polls every 15-minute slot for about 5h45m. Cron
-# fires every 3 hours, and the concurrency group keeps one job running and one
-# waiting, so the next job starts as the previous one ends (near-continuous
-# coverage even when GitHub delays scheduled runs). Scheduled workflows only
-# run from the default branch.
+# One long-running loop job follows the schedule in salik/schedule.py for about 5h45m, then queues the
+# next run itself, so there is no gap between runs. The 3-hourly cron is only a fallback (GitHub delays
+# it by hours). No run starts once the month has used 19,000 TomTom calls; the cron restarts the chain
+# after the month resets. Scheduled workflows only run from the default branch.
 on:
   schedule:
     - cron: "17 */3 * * *"
@@ -17,7 +16,8 @@ on:
       - .github/workflows/collect.yml
 
 permissions:
-  contents: write # commit and push data/raw
+  contents: write # commit and push data
+  actions: write # queue the next run
 
 concurrency:
   group: collector
@@ -48,7 +48,21 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
+      - name: Check the monthly call cap
+        id: cap
+        run: python -m salik.collector --check-cap
+
       - name: Collect (loop, with hourly git sync; fails if the final push fails)
+        if: steps.cap.outputs.open == 'true'
         run: python -m salik.collector --loop --max-minutes 345 --git-sync-minutes 60
         env:
           TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
+
+      # Only after a run that completed, so a broken run cannot spin in a loop (the cron retries it).
+      - name: Queue the next run and rebuild the dashboard
+        if: success() && steps.cap.outputs.open == 'true'
+        run: |
+          gh workflow run collect.yml --ref "${{ github.ref_name }}"
+          gh workflow run site.yml --ref "${{ github.ref_name }}"
+        env:
+          GH_TOKEN: ${{ github.token }}

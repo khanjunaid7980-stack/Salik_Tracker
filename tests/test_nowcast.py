@@ -18,32 +18,32 @@ def test_worked_example_q4_2026():
     r = nowcast_quarter(Q, "Q4-2026", "Q3-2026", CFG)
     assert r["mode"] == "recovery"
     assert r["g_last"]["chargeable"] == pytest.approx(140.8 / 152.2 - 1)
-    assert r["g_last"]["toll"] == pytest.approx(607.3 / 656.7 - 1)
+    assert r["g_last"]["toll"] == pytest.approx(607.3 / 655.2 - 1)
     sc = r["scenarios"]
     assert sc["bear"]["chargeable_m"] == pytest.approx(149.66, abs=0.1)
     assert sc["base"]["chargeable_m"] == pytest.approx(162.29, abs=0.1)
-    assert sc["base"]["peak_m"] == pytest.approx(60.40, abs=0.1)
-    assert sc["base"]["offpeak_m"] == pytest.approx(84.60, abs=0.1)
+    assert sc["base"]["peak_m"] == pytest.approx(60.28, abs=0.1)
+    assert sc["base"]["offpeak_m"] == pytest.approx(84.49, abs=0.1)
     assert sc["bull"]["chargeable_m"] == pytest.approx(168.60, abs=0.1)
-    assert [sc[s]["toll_trips_path"] for s in ("bear", "base", "bull")] == pytest.approx([646.2, 700.8, 728.0], abs=0.1)
-    assert [sc[s]["toll_toll_path"] for s in ("bear", "base", "bull")] == pytest.approx([641.7, 696.1, 723.3], abs=0.1)
+    assert [sc[s]["toll_trips_path"] for s in ("bear", "base", "bull")] == pytest.approx([645.2, 699.6, 726.9], abs=0.1)
+    assert [sc[s]["toll_toll_path"] for s in ("bear", "base", "bull")] == pytest.approx([644.6, 697.5, 724.0], abs=0.1)
     assert r["nontoll_aedm"] == pytest.approx(98.0)
     assert not any(sc[s]["paths_flag"] for s in sc)  # paths within 2%
 
 
-def test_fy_assembly_uses_9m_row():
+def test_fy_assembly_uses_9m_row():  # for the 9M total, as released
     res = run(REP, CFG)
     assert res["target"] == "Q4-2026"
     fy = res["fy"]
-    assert fy["ytd_reported"] == 2117.0  # Q2-2026 total_rev is unreported, so the 9M row is used
-    assert [fy["total_rev"][s] for s in ("bear", "base", "bull")] == pytest.approx([2861.2, 2915.8, 2943.0], abs=0.1)
-    assert fy["base_vs_prior_fy_pct"] == pytest.approx(-5.85, abs=0.05)
+    assert fy["ytd_reported"] == 2117.3
+    assert [fy["total_rev"][s] for s in ("bear", "base", "bull")] == pytest.approx([2860.5, 2914.9, 2942.1], abs=0.1)
+    assert fy["base_vs_prior_fy_pct"] == pytest.approx(-5.88, abs=0.05)
 
 
 def test_fy_incomplete_ytd_raises():
     q = Q[Q["period"] != "Q3-2026"]
     with pytest.raises(ValueError):
-        fy_nowcast(REP, q, "Q4-2026", "Q2-2026", CFG)
+        fy_nowcast(REP[REP["period"] != "9M-2026"], q, "Q4-2026", "Q2-2026", CFG)
 
 
 def test_mode_switching():

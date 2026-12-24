@@ -10,3 +10,11 @@ mix_source: last_reported_quarter   # or same_quarter_prior_year when available
 nontoll_q_aedm: last_reported_quarter
 tilt_threshold_pct: 5.0
 min_overlap_quarters_for_calibration: 4
+# Quarter call (salik/verdict.py): weekdays 16-20, normal weeks, same point and hour. A reading is
+# "slow" below r_threshold of free flow.
+verdict:
+  share_band_pp: 3.0         # slow share must move this far, with speed moving the matching way
+  reported_band_pct: 2.0     # Salik paid trips quarter on quarter: within +/- this scores as Flat
+  min_evenings: 10           # normal-week evenings needed in BOTH quarters
+  min_cell_evenings: 3       # evenings per point and hour, in each quarter
+  freeflow_tolerance: 0.1    # drop a point whose free-flow speed moved more than this (re-mapped road)

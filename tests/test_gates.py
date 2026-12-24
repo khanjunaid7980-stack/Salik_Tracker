@@ -16,7 +16,9 @@ def test_real_gates_yaml_validates(cfg):
     assert [g["gate_id"] for g in cfg["gates"]] == [f"G{i:02d}" for i in range(1, 11)]
     assert {g["gate_id"]: g["pair_id"] for g in cfg["gates"] if g["pair_id"]} == {
         "G02": "SAFA", "G03": "SAFA", "G08": "MAMZAR", "G09": "MAMZAR"}
-    assert all(g["weight"] == 1.0 for g in cfg["gates"])
+    # Q3-2026 paid trips by gate (Salik 9M-2026 presentation), million
+    assert [g["weight"] for g in cfg["gates"]] == [20.8, 12.6, 16.7, 10.1, 19.7, 10.5, 6.2, 11.4, 8.7, 14.1]
+    assert [g["gate_id"] for g in cfg["gates"] if not g["busy"]] == ["G04", "G06", "G07"]
     assert all(isinstance(p["verified"], bool) and p["zoom"] == 10
                for g in cfg["gates"] for p in g["points"].values())
 

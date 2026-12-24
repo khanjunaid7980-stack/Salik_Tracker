@@ -16,6 +16,8 @@ on:
     paths:
       - .github/workflows/site.yml
       - salik/site.py
+      - salik/verdict.py
+      - data/calls.csv
       - ref/**
 
 permissions:
@@ -37,7 +39,6 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python -m tools.migrate_legacy
       - run: python -m salik.site
       - uses: actions/upload-pages-artifact@v3
         with:

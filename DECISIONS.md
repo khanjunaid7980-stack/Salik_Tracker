@@ -35,3 +35,11 @@ Backtest (recovery mode):
 - `ref/history_pre2025.csv` (from the free-data workbook, Q1-2022 to Q3-2024, measure = revenue-generating trips, flat AED 4) supports a supplementary trend-mode backtest only. It must never be chained to the 2025+ chargeable-trips series.
 - Points that share a TomTom segment (poll_group) keep their own weights in the DPI.
 7. **Trend band widened to +/-6pp** (was 3pp; 2026-12-15). On the pre-2025 history the 3pp band held 2 of 6 quarters, 6pp holds 5 of 6.
+
+## 2026-12-24: one question, leaner schedule
+8. **Headline is a quarter call** (Rising, Flat, Falling, Not enough data) from like-for-like evening readings; see README. The traffic tilt and Demand Pressure Index left the dashboard.
+9. **Monthly cap replaces the daily one**: 20,000 free calls a month, no new run from 19,000. The probe workflow is manual only, so a config edit cannot spend calls outside the count.
+10. **The old 8 points are back as a separate series** and never mixed with the 20 gate points.
+11. **reported.csv uses Salik's releases** for every row. The Q4-2026 worked example moved slightly: base toll (trips path) 700.8 to 699.6, FY-2026 base 2,915.8 to 2,914.9.
+12. **Airport Tunnel weight is 6.2** (Q3-2026 paid trips on Salik's slide), not the 5.9 in the request, which is the Q2-2026 taxi figure.
+

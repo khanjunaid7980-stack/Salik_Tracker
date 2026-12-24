@@ -2,11 +2,11 @@
 
 * Slots are 15-minute boundaries in Dubai time. Tariff, window and day type are
   taken from the SLOT time, never from the moment the request returned.
-* Slots whose window is ``free`` are skipped, so the guard follows Ramadan.
+* ``salik.schedule`` decides which points are due in a slot.
 * One row per (slot, point) holding the final outcome. ``attempts`` records how
-  many API calls it took. The daily quota counts calls (sum of attempts), not rows.
+  many API calls it took. The monthly quota counts calls (sum of attempts), not rows.
 * Raw files: ``data/raw/YYYY/MM/YYYY-MM-DD.csv`` (Dubai date), deduplicated on
-  ``slot_utc`` + ``point_id``.
+  ``slot_utc`` + ``point_id``. The old 8 points go to ``data/old8/`` in the same layout.
 * This module never touches ``data/traffic_log.csv`` (legacy, read-only history).
 
 Run from the repo root: ``python -m salik.collector --loop --max-minutes 345``.
@@ -29,13 +29,13 @@ from typing import Callable
 
 import requests
 
-from salik import tomtom
+from salik import schedule, tomtom, verdict
 from salik.calendar import Calendar, load_calendar
 from salik.config import (
-    DAILY_CALL_BUDGET, DUBAI_TZ, RAW_DIR, RAW_SCHEMA_VERSION, REPO_ROOT,
-    SLOT_MINUTES, UTC,
+    CALLS_CSV, DUBAI_TZ, MONTHLY_HARD_CAP, MONTHLY_SOFT_CAP, OLD_RAW_DIR, RAW_DIR,
+    RAW_SCHEMA_VERSION, REPO_ROOT, SLOT_MINUTES, UTC,
 )
-from salik.gates import Point, load_points
+from salik.gates import Point, load_old_points, load_points
 from salik.tariffs import day_type, tariff_aed, to_dubai, window
 
 log = logging.getLogger("salik.collector")
@@ -57,8 +57,11 @@ MEASUREMENT_FIELDS = [
 
 MAX_RETRIES = 2
 BACKOFF_BASE_S = 2.0
-#: A fresh job starting this soon after a slot boundary polls that slot at once.
-IMMEDIATE_GRACE_S = 120
+#: A fresh job starting this soon after a slot boundary polls that slot at once. Long enough to
+#: cover the hand-over from one queued run to the next.
+IMMEDIATE_GRACE_S = 420
+#: Repo paths the collector commits.
+DATA_PATHS = ("data/raw", "data/old8", "data/calls.csv")
 ERROR_MAX_CHARS = 300
 
 Fetch = Callable[[float, float, int], dict]
@@ -114,6 +117,19 @@ def calls_used(rows: list[dict]) -> int:
         except ValueError:
             total += 1
     return total
+
+
+def month_calls(when: datetime, dirs: list[Path]) -> int:
+    """API calls recorded in ``when``'s Dubai calendar month across the raw directories."""
+    d = to_dubai(when).date()
+    return sum(calls_used(read_day(f))
+               for root in dirs
+               for f in (Path(root) / f"{d.year:04d}" / f"{d.month:02d}").glob("*.csv"))
+
+
+def may_start_run(when: datetime, dirs: list[Path], soft_cap: int = MONTHLY_SOFT_CAP) -> bool:
+    """False once the month has reached the soft cap: a run in progress finishes, no new one starts."""
+    return month_calls(when, dirs) < soft_cap
 
 
 def append_row(path: Path, row: dict) -> None:
@@ -215,7 +231,7 @@ class SlotResult:
     """Outcome of one slot."""
 
     slot: datetime
-    skipped: str | None = None  # "free_window" | "complete" | "quota"
+    skipped: str | None = None  # "not_due" | "complete" | "quota"
     polled: int = 0
     errors: int = 0
     calls: int = 0
@@ -224,13 +240,13 @@ class SlotResult:
 
 def collect_slot(
     slot: datetime, points: list[Point], cal: Calendar, *, raw_dir: Path, fetch: Fetch,
-    budget: int = DAILY_CALL_BUDGET, max_retries: int = MAX_RETRIES,
+    calls_left: int = MONTHLY_HARD_CAP, max_retries: int = MAX_RETRIES,
     sleep: Callable[[float], None] = time.sleep, now: Callable[[], datetime] = utcnow,
 ) -> SlotResult:
-    """Collect every point for ``slot`` (skipping free windows, duplicates and over-quota slots)."""
+    """Collect ``points`` (those due now) for ``slot``, never making more than ``calls_left`` calls."""
     res = SlotResult(slot=slot)
-    if window(slot, cal) == "free":
-        res.skipped = "free_window"
+    if not points:
+        res.skipped = "not_due"
         return res
     path = raw_path(raw_dir, slot)
     existing = read_day(path)
@@ -244,22 +260,20 @@ def collect_slot(
     groups: dict[str, list[Point]] = {}
     for p in todo:
         groups.setdefault(p.poll_group or p.point_id, []).append(p)
-    used = calls_used(existing)
-    if used + len(groups) > budget:
+    if len(groups) > calls_left:
         res.skipped = "quota"
-        log.warning("quota guard: %d calls used today, %d needed, budget %d; slot %s skipped",
-                    used, len(groups), budget, iso_dubai(slot))
+        log.warning("quota guard: %d calls needed, %d left this month; slot %s skipped",
+                    len(groups), max(calls_left, 0), iso_dubai(slot))
         return res
     for members in groups.values():
         p = members[0]
-        row, calls = poll_point(p, slot, cal, fetch, calls_left=budget - used,
+        row, calls = poll_point(p, slot, cal, fetch, calls_left=calls_left - res.calls,
                                 max_retries=max_retries, sleep=sleep, now=now)
         if row is None:
             res.skipped = "quota"
             res.notes.append(f"quota reached before {p.point_id}")
-            log.warning("quota guard: budget %d reached mid-slot at %s", budget, p.point_id)
+            log.warning("quota guard: monthly cap reached mid-slot at %s", p.point_id)
             break
-        used += calls
         res.calls += calls
         append_row(path, row)
         res.polled += 1
@@ -276,7 +290,22 @@ def collect_slot(
             if crow["error"]:
                 res.errors += 1
     return res
-    return res
+
+
+def run_slot(
+    slot: datetime, points: list[Point], cal: Calendar, *, raw_dir: Path, fetch: Fetch,
+    old_points: list[Point] = (), old_dir: Path | None = None, hard_cap: int = MONTHLY_HARD_CAP,
+    **kwargs,
+) -> list[SlotResult]:
+    """Both series for one slot, sharing the monthly cap."""
+    dirs = [raw_dir] + ([old_dir] if old_dir else [])
+    used = month_calls(slot, dirs)
+    results = [collect_slot(slot, schedule.due_points(slot, points, cal), cal, raw_dir=raw_dir,
+                            fetch=fetch, calls_left=hard_cap - used, **kwargs)]
+    if old_points and old_dir and schedule.old_points_due(slot, cal):
+        results.append(collect_slot(slot, list(old_points), cal, raw_dir=old_dir, fetch=fetch,
+                                    calls_left=hard_cap - used - results[0].calls, **kwargs))
+    return results
 
 
 # ---------------------------------------------------------------------------
@@ -293,7 +322,7 @@ GIT_IDENTITY = ["-c", "user.name=github-actions[bot]",
 
 def git_sync(
     repo_dir: Path = REPO_ROOT, *, run: Callable = subprocess.run, retries: int = 3,
-    sleep: Callable[[float], None] = time.sleep, paths: tuple[str, ...] = ("data/raw",),
+    sleep: Callable[[float], None] = time.sleep, paths: tuple[str, ...] = DATA_PATHS,
 ) -> None:
     """Commit ``paths`` and push them, retrying ``retries`` times.
 
@@ -303,6 +332,8 @@ def git_sync(
     def git(*args: str) -> subprocess.CompletedProcess:
         return run(["git", *GIT_IDENTITY, *args], cwd=repo_dir, capture_output=True, text=True)
 
+    # "git add" fails on a path that does not exist yet (old8 before its first evening).
+    paths = tuple(p for p in paths if (Path(repo_dir) / p).exists()) or paths
     if git("add", "--", *paths).returncode != 0:
         raise GitSyncError("git add failed")
     if git("diff", "--cached", "--quiet", "--", *paths).returncode != 0:
@@ -340,7 +371,9 @@ def run_loop(
     points: list[Point], cal: Calendar, *, raw_dir: Path, fetch: Fetch, max_minutes: float,
     git_sync_minutes: float | None, repo_dir: Path = REPO_ROOT,
     clock: Callable[[], datetime] = utcnow, sleep: Callable[[float], None] = time.sleep,
-    sync: Callable[..., None] | None = None, budget: int = DAILY_CALL_BUDGET,
+    sync: Callable[..., None] | None = None, hard_cap: int = MONTHLY_HARD_CAP,
+    old_points: list[Point] = (), old_dir: Path | None = None,
+    before_sync: Callable[[], None] | None = None,
 ) -> int:
     """Poll every slot until ``max_minutes`` have passed. Returns a process exit code.
 
@@ -349,6 +382,14 @@ def run_loop(
     * 2: fatal configuration error (missing API key).
     """
     sync = sync or git_sync  # resolved at call time so it can be patched
+
+    def save_and_sync() -> None:
+        if before_sync:
+            try:
+                before_sync()
+            except Exception:  # the saved call must never stop raw data reaching the repo
+                log.exception("could not save the quarter's call")
+        sync(repo_dir)
     start = clock()
     deadline = start + timedelta(minutes=max_minutes)
     next_sync = start + timedelta(minutes=git_sync_minutes) if git_sync_minutes else None
@@ -363,17 +404,20 @@ def run_loop(
                 sleep(wait + 1)  # land just after the boundary
             slot = slot_floor(clock())
             try:
-                r = collect_slot(slot, points, cal, raw_dir=raw_dir, fetch=fetch,
-                                 budget=budget, sleep=sleep, now=clock)
+                results = run_slot(slot, points, cal, raw_dir=raw_dir, fetch=fetch,
+                                   old_points=old_points, old_dir=old_dir, hard_cap=hard_cap,
+                                   sleep=sleep, now=clock)
             except tomtom.MissingKeyError as exc:
                 log.error("fatal: %s", exc)
                 code = 2
                 break
-            log.info("slot %s: %s polled=%d errors=%d calls=%d", iso_dubai(slot),
-                     r.skipped or "ok", r.polled, r.errors, r.calls)
+            for r in results:
+                if r.skipped != "not_due":
+                    log.info("slot %s: %s polled=%d errors=%d calls=%d", iso_dubai(slot),
+                             r.skipped or "ok", r.polled, r.errors, r.calls)
             if next_sync and clock() >= next_sync:
                 try:
-                    sync(repo_dir)
+                    save_and_sync()
                 except GitSyncError as exc:
                     log.error("periodic git sync failed (will retry later): %s", exc)
                 next_sync = clock() + timedelta(minutes=git_sync_minutes)
@@ -382,7 +426,7 @@ def run_loop(
         log.warning("interrupted; running final git sync")
     if git_sync_minutes:
         try:
-            sync(repo_dir)
+            save_and_sync()
         except GitSyncError as exc:
             log.error("FINAL git sync failed, data not pushed: %s", exc)
             return 1
@@ -403,15 +447,31 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--loop", action="store_true", help="poll every slot until --max-minutes")
     ap.add_argument("--max-minutes", type=float, default=345)
     ap.add_argument("--git-sync-minutes", type=float, default=0,
-                    help="commit and push data/raw this often, and at exit (0 = never)")
+                    help="commit and push the data this often, and at exit (0 = never)")
     ap.add_argument("--raw-dir", type=Path, default=RAW_DIR)
+    ap.add_argument("--old-dir", type=Path, default=OLD_RAW_DIR)
+    ap.add_argument("--check-cap", action="store_true",
+                    help="only say whether a new run may start (sets the workflow output 'open')")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
 
+    dirs = [args.raw_dir, args.old_dir]
+    used, open_ = month_calls(utcnow(), dirs), may_start_run(utcnow(), dirs)
+    log.info("TomTom calls this month: %d (no new run at %d, never above %d)",
+             used, MONTHLY_SOFT_CAP, MONTHLY_HARD_CAP)
+    if args.check_cap:
+        out = os.environ.get("GITHUB_OUTPUT")
+        if out:
+            with open(out, "a", encoding="utf-8") as fh:
+                fh.write(f"open={'true' if open_ else 'false'}\n")
+        return 0
     if not os.environ.get(tomtom.KEY_ENV):
         log.error("%s is not set", tomtom.KEY_ENV)
         return 2
-    points = load_points()
+    if not open_:
+        log.warning("monthly soft cap reached: not starting a run until the month resets")
+        return 0
+    points, old_points = load_points(), load_old_points()
     cal = load_calendar()
     fetch = _make_fetch()
     if args.loop:
@@ -420,14 +480,18 @@ def main(argv: list[str] | None = None) -> int:
         signal.signal(signal.SIGTERM, _term)
         return run_loop(points, cal, raw_dir=args.raw_dir, fetch=fetch,
                         max_minutes=args.max_minutes,
-                        git_sync_minutes=args.git_sync_minutes or None)
+                        git_sync_minutes=args.git_sync_minutes or None,
+                        old_points=old_points, old_dir=args.old_dir,
+                        before_sync=lambda: verdict.save(CALLS_CSV))
     try:
-        r = collect_slot(slot_floor(utcnow()), points, cal, raw_dir=args.raw_dir, fetch=fetch)
+        results = run_slot(slot_floor(utcnow()), points, cal, raw_dir=args.raw_dir, fetch=fetch,
+                           old_points=old_points, old_dir=args.old_dir)
     except tomtom.MissingKeyError as exc:
         log.error("fatal: %s", exc)
         return 2
-    log.info("slot %s: %s polled=%d errors=%d calls=%d", iso_dubai(r.slot),
-             r.skipped or "ok", r.polled, r.errors, r.calls)
+    for r in results:
+        log.info("slot %s: %s polled=%d errors=%d calls=%d", iso_dubai(r.slot),
+                 r.skipped or "ok", r.polled, r.errors, r.calls)
     return 0
 
 

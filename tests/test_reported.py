@@ -21,7 +21,7 @@ def test_toll_identity_9m_and_q3_2026(checks):
     r = row(checks, "9M-2026", "toll")
     assert r.passed and r.expected == pytest.approx(1810.2) and abs(r.gap_pct) < 0.03
     r = row(checks, "Q3-2026", "toll")
-    assert r.passed and r.expected == pytest.approx(608.0) and abs(r.gap_pct) < 0.12
+    assert r.passed and r.expected == pytest.approx(607.0) and abs(r.gap_pct) < 0.06
 
 
 def test_chargeable_split_9m_within_tolerance(checks):
@@ -38,10 +38,11 @@ def test_all_applicable_checks_pass(checks):
 def test_notes_with_commas_survive_csv_quoting():
     df = load_reported()
     q1 = df[df.period == "Q1-2025"].iloc[0]
-    assert "-7.7% chargeable" in q1.note
+    assert "counted as off-peak" in q1.note and "," in q1.note
     assert df.shape[1] == 13
     q3 = df[df.period == "Q3-2026"].iloc[0]
-    assert "WAM and Gulf News" in q3.note and q3.total_rev == 705.3
+    assert q3.total_rev == 705.3 and (q3.peak_trips, q3.offpeak_trips, q3.zero_trips) == (52.3, 73.3, 15.2)
+    assert set(df.basis) == {"release"} and not df.derived.any()
 
 
 def test_quarter_helpers():

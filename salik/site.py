@@ -18,15 +18,16 @@ import numpy as np
 import pandas as pd
 
 from salik import backtest as bt_mod
-from salik import dpi as dpi_mod
-from salik import features, nowcast
+from salik import features, nowcast, schedule, verdict
 from salik.calendar import Calendar, load_calendar
-from salik.config import DAILY_CALL_BUDGET, DATA_DIR, DUBAI_TZ, RAW_DIR, REPO_ROOT, REF_DIR
+from salik.collector import month_calls
+from salik.config import (CALLS_CSV, DUBAI_TZ, MONTHLY_HARD_CAP, OLD_RAW_DIR, RAW_DIR, REPO_ROOT,
+                          REF_DIR, SLOT_MINUTES)
 from salik.gates import load_points
-from salik.reported import check_identities, load_reported, quarter_rows
+from salik.reported import (check_identities, load_reported, prior_year, quarter_of, quarter_rows,
+                            shift_quarter)
 
 CHARTJS = "https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"
-LEGACY_CSV = DATA_DIR / "legacy" / "traffic_log_v1.csv"
 
 
 def _clean(o: Any) -> Any:
@@ -46,41 +47,46 @@ def _clean(o: Any) -> Any:
     return o
 
 
-def data_health(raw: pd.DataFrame, now: datetime, n_points: int, cal: Calendar) -> dict[str, Any]:
-    """Last slot, 7-day coverage, error count, quota used today and a 28 x 24 slot-coverage grid."""
-    out: dict[str, Any] = {"last_slot_dubai": None, "coverage_7d_pct": None, "errors_7d": 0,
-                           "quota_used_today": 0, "quota_budget": DAILY_CALL_BUDGET, "heatmap": []}
+def expected_hours(day: date, now: datetime, points, cal: Calendar) -> list[set]:
+    """(slot time, point_id) pairs the schedule asks for on ``day``, per hour, up to ``now``."""
+    out = [set() for _ in range(24)]
+    t = datetime(day.year, day.month, day.day, tzinfo=DUBAI_TZ)
+    for _ in range(24 * 60 // SLOT_MINUTES):
+        if t > now:
+            break
+        out[t.hour] |= {(t.isoformat(timespec="seconds"), p.point_id)
+                        for p in schedule.due_points(t, points, cal)}
+        t += timedelta(minutes=SLOT_MINUTES)
+    return out
+
+
+def data_health(raw: pd.DataFrame, now: datetime, points, cal: Calendar) -> dict[str, Any]:
+    """Last slot, 7-day coverage against the schedule, error count and a 28 x 24 coverage grid."""
+    out: dict[str, Any] = {"last_slot_dubai": None, "coverage_7d_pct": None, "errors_7d": 0, "heatmap": []}
     if raw.empty:
         return out
     df = raw.copy()
-    slot = pd.to_datetime(df["slot_dubai"].str[:19])
-    df["date"], df["hour"] = slot.dt.date, slot.dt.hour
+    df["date"] = pd.to_datetime(df["slot_dubai"].str[:19]).dt.date
     err = df["error"].astype("object").fillna("").astype(str)
     df["ok"] = (err == "") & pd.to_numeric(df["current_speed_kmph"], errors="coerce").notna()
-    today = now.astimezone(DUBAI_TZ).date()
+    now = now.astimezone(DUBAI_TZ)
+    today = now.date()
     ok = df[df["ok"]]
     if not ok.empty:
         out["last_slot_dubai"] = str(ok["slot_dubai"].max())
     week = df[df["date"] > today - timedelta(days=7)]
     out["errors_7d"] = int((week["error"].astype("object").fillna("").astype(str) != "").sum())
-    att = pd.to_numeric(df.loc[df["date"] == today, "attempts"], errors="coerce").fillna(1)
-    out["quota_used_today"] = int(att.sum())
-    # coverage: observed (slot, point) pairs over expected pairs, tolling windows only
+    have = set(zip(ok["slot_dubai"], ok["point_id"]))
     exp_total = obs_total = 0
-    for i in range(7):
-        d = today - timedelta(days=i)
-        e = features.expected_slot_counts(d, cal)
-        exp_total += (e["peak"] + e["offpeak"]) * n_points
-        obs_total += len(ok[ok["date"] == d].drop_duplicates(["slot_dubai", "point_id"]))
-    out["coverage_7d_pct"] = 100.0 * obs_total / exp_total if exp_total else None
     grid = []
     for i in range(27, -1, -1):
         d = today - timedelta(days=i)
-        day_ok = ok[ok["date"] == d].drop_duplicates(["slot_dubai", "point_id"])
-        per_hour = day_ok.groupby("hour").size()
-        grid.append({"date": d.isoformat(),
-                     "hours": [min(1.0, float(per_hour.get(h, 0)) / (4 * n_points)) if n_points else 0.0
-                               for h in range(24)]})
+        hours = expected_hours(d, now, points, cal)
+        if i < 7:
+            exp_total += sum(len(h) for h in hours)
+            obs_total += sum(len(h & have) for h in hours)
+        grid.append({"date": d.isoformat(), "hours": [len(h & have) / len(h) if h else 0.0 for h in hours]})
+    out["coverage_7d_pct"] = 100.0 * obs_total / exp_total if exp_total else None
     out["heatmap"] = grid
     return out
 
@@ -113,8 +119,7 @@ def gate_status(points, raw: pd.DataFrame) -> list[dict[str, Any]]:
 
 def dow_hour(raw: pd.DataFrame, cfg: dict) -> dict[str, Any]:
     """Share of valid slots with r below the threshold, by weekday (Mon=0) and Dubai hour."""
-    out: dict[str, Any] = {"has_data": False, "share": [[None] * 24 for _ in range(7)],
-                           "starts": "every 3 hours, at :17 past, UTC"}
+    out: dict[str, Any] = {"has_data": False, "share": [[None] * 24 for _ in range(7)]}
     if raw.empty:
         return out
     cur = pd.to_numeric(raw["current_speed_kmph"], errors="coerce")
@@ -140,26 +145,12 @@ def quarterly_series(rep: pd.DataFrame, hist: pd.DataFrame) -> list[dict[str, An
     return [rows[k] for k in sorted(rows, key=lambda p: (nowcast.parse_quarter(p)[0], nowcast.parse_quarter(p)[1]))]
 
 
-def build_payload(raw: pd.DataFrame, legacy: pd.DataFrame, rep: pd.DataFrame, points, cal: Calendar,
-                  cfg: dict, now: datetime, hist: pd.DataFrame | None = None) -> dict[str, Any]:
-    """Assemble every number the page shows."""
-    weights = {p.point_id: p.weight for p in points}
-    feat = features.compute_features(raw, cal, cfg)
-    daily = dpi_mod.daily_dpi(feat, weights, cfg)
-    weekly = dpi_mod.headline(dpi_mod.aggregate(daily, "week"))
-    legacy_weekly = pd.DataFrame(columns=["period", "dpi"])
-    if not legacy.empty:
-        lw = {pid: 1.0 for pid in legacy["point_id"].unique()}
-        lf = features.compute_features(legacy, cal, cfg)
-        ld = dpi_mod.daily_dpi(lf, lw, cfg)
-        legacy_weekly = dpi_mod.headline(dpi_mod.aggregate(ld, "week"))
+def build_payload(raw: pd.DataFrame, rep: pd.DataFrame, points, cal: Calendar, cfg: dict,
+                  now: datetime, series: dict, calls: pd.DataFrame,
+                  hist: pd.DataFrame | None = None) -> dict[str, Any]:
+    """Assemble every number the page shows. ``series`` comes from ``verdict.load_series``."""
     q = quarter_rows(rep)
-    last = nowcast.last_reported(q)
-    target = nowcast.shift_quarter(last, 1)
-    qstart = date(*[int(x) for x in [nowcast.parse_quarter(target)[0], 3 * (nowcast.parse_quarter(target)[1] - 1) + 1, 1]])
-    lstart = date(*[int(x) for x in [nowcast.parse_quarter(last)[0], 3 * (nowcast.parse_quarter(last)[1] - 1) + 1, 1]])
-    tl = nowcast.tilt(weekly, qstart, lstart, cfg)
-    res = nowcast.run(rep, cfg, tl)
+    res = nowcast.run(rep, cfg)
     sc = res["quarter"]["scenarios"]
     res["toll"] = {s: sc[s]["toll_trips_path"] for s in sc}
     res["trips"] = {s: sc[s]["chargeable_m"] for s in sc}
@@ -167,10 +158,16 @@ def build_payload(raw: pd.DataFrame, legacy: pd.DataFrame, rep: pd.DataFrame, po
     bt = bt_mod.backtest(q, cfg)
     bt_all = pd.concat([bt_mod.backtest(quarter_rows(hist), cfg, exclude=("Q4-2024",)).assign(regime="pre-2025 history, trend mode"),
                         bt.assign(regime="2025+ reported, recovery mode")], ignore_index=True) if len(hist) else bt.assign(regime="reported")
-    health = data_health(raw, now, len(points), cal)
+    health = data_health(raw, now, points, cal)
     live = int(sum(1 for g in gate_status(points, raw) if g["state"] != "no data"))
+    quarter = quarter_of(now.astimezone(DUBAI_TZ).date())
+    call = verdict.call_for(series, quarter, cfg)
+    # what reported trips did between the same two quarters a year earlier: the seasonal norm
+    usual = verdict.reported_change(rep, prior_year(quarter), cfg)[0]
     return _clean({
         "generated_at_utc": now.isoformat(),
+        "verdict": {**call, "series_label": verdict.SERIES_LABEL[call["series"]], "year_earlier_pct": usual},
+        "track_record": verdict.scored(calls, rep, cfg),
         "header": {"last_slot_dubai": health["last_slot_dubai"], "coverage_7d_pct": health["coverage_7d_pct"],
                    "live_points": live, "configured_points": len(points),
                    "unverified_points": int(sum(1 for p in points if not p.verified)),
@@ -180,7 +177,6 @@ def build_payload(raw: pd.DataFrame, legacy: pd.DataFrame, rep: pd.DataFrame, po
         "series": quarterly_series(rep, hist), "dow_hour": dow_hour(raw, cfg),
         "reported": rep.drop(columns=["start", "end"]).to_dict("records"),
         "identities": check_identities(rep).to_dict("records"),
-        "dpi_weekly": weekly.to_dict("records"), "dpi_legacy_weekly": legacy_weekly.to_dict("records"),
         "gates": gate_status(points, raw), "health": health,
     })
 
@@ -201,6 +197,10 @@ CSS = """
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Segoe UI",Inter,Roboto,sans-serif}
 .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 48px}
 header h1{font-size:22px;margin:0;letter-spacing:-.01em}header p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.call{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--mute);border-radius:10px;padding:14px 18px;margin:16px 0 0}
+.call.rising{border-left-color:var(--good)}.call.falling{border-left-color:var(--bad)}.call.flat{border-left-color:var(--amber)}
+.call .l{font-size:12px;color:var(--mute)}.call .v{font-size:40px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.call .s{font-size:13.5px;font-variant-numeric:tabular-nums}.call .n{font-size:12.5px;color:var(--mute);margin-top:6px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:18px 0}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .kpi .l{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
@@ -244,17 +244,12 @@ new Chart(document.getElementById('c3'),{type:'bar',data:{labels:bt.map(b=>b.per
  {label:'Base error %',data:bt.map(b=>b.error_pct),backgroundColor:bt.map(b=>Math.abs(b.error_pct)>6?C('--bad'):C('--accent')),borderRadius:2}]},
  options:{...base,plugins:{legend:{display:false},tooltip:{callbacks:{afterLabel:i=>bt[i.dataIndex].regime}}},
  scales:{x:{grid:{display:false}},y:{grid,title:{display:true,text:'% error of base case'},suggestedMin:-10,suggestedMax:20}}}});
-if(D.dpi_weekly.length){new Chart(document.getElementById('c4'),{type:'line',data:{labels:D.dpi_weekly.map(r=>r.period),datasets:[
- {label:'DPI Mon-Sat',data:D.dpi_weekly.map(r=>r.dpi),borderColor:C('--accent'),tension:.25,pointRadius:2},
- {label:'Legacy, biased sampling',data:D.dpi_legacy_weekly.map(r=>r.dpi),borderColor:C('--mute'),borderDash:[3,3],pointRadius:0}]},
- options:{...base,scales:{x:{grid:{display:false}},y:{grid,title:{display:true,text:'congested minutes per peak window'}}}}});}
 """
 
 
 def _kpis(p: dict[str, Any]) -> str:
     nc, h = p["nowcast"], p["header"]
     fy, qn = nc["fy"], nc["quarter"]["scenarios"]
-    tl = nc["tilt"] or {}
     prior = fy["prior_fy_total"]
     yoy = {s: None if not prior else (fy["total_rev"][s] / prior - 1) * 100 for s in ("bear", "base", "bull")}
     fresh = h["last_slot_dubai"]
@@ -264,13 +259,48 @@ def _kpis(p: dict[str, Any]) -> str:
         (f"vs FY-{fy['year'] - 1}", _pct(yoy["base"]), f"range {_pct(yoy['bear'])} to {_pct(yoy['bull'])}"),
         (f"{nc['target']} chargeable trips", f"{_f(qn['base']['chargeable_m'])}m",
          f"bear {_f(qn['bear']['chargeable_m'])} to bull {_f(qn['bull']['chargeable_m'])}"),
-        ("Traffic tilt", html.escape(str(tl.get("label", "no data")).title()),
-         "uncalibrated, label only" if tl.get("uncalibrated", True) else "calibrated"),
         ("Data freshness", html.escape(fresh[5:16].replace("T", " ")) if fresh else "Awaiting first run",
          f"{h['live_points']} of {h['configured_points']} points live"),
     ]
     return "".join(f'<div class="kpi"><div class="l">{a}</div><div class="v">{b}</div><div class="s">{c}</div></div>'
                    for a, b, c in cells)
+
+
+def _call(p: dict[str, Any]) -> str:
+    """The one answer, at the top of the page."""
+    v = p["verdict"]
+    q, prior = v["quarter"].replace("-", " "), v["compared_with"].replace("-", " ")
+    nums = ""
+    if v["slow_pct"] is not None:
+        nums = (f"Slow readings {v['slow_pct']:.0f}% vs {v['slow_pct_prior']:.0f}% &middot; "
+                f"speed {v['speed_chg_pct']:+.1f}% &middot; ")
+    notes = ["Weekdays 4-8 PM, same point and hour, normal weeks only. Slow means below 70% of free-flow speed."]
+    if v["series"] == "old8":
+        notes.append("The 8 old points are near the gates, not on them, so this reads the surrounding roads.")
+    if v["year_earlier_pct"] is not None:
+        notes.append(f"A year earlier, Salik's paid trips moved {v['year_earlier_pct']:+.1f}% between the same "
+                     "two quarters, so compare the call with that seasonal norm.")
+    css = {"Rising": "rising", "Falling": "falling", "Flat": "flat"}.get(v["call"], "")
+    return (f"<div class='call {css}'><div class='l'>Salik traffic, {q} compared with {prior}</div>"
+            f"<div class='v'>{html.escape(v['call'])}</div>"
+            f"<div class='s'>{nums}<b>{v['evenings']} evenings</b> this quarter, {v['evenings_prior']} last quarter "
+            f"&middot; {html.escape(v['series_label'])}</div>"
+            f"<div class='n'>{' '.join(notes)}</div></div>")
+
+
+def _track_record(p: dict[str, Any]) -> str:
+    if not p["track_record"]:
+        return "<div class='empty'>No calls saved yet.</div>"
+    pill = {"hit": "ok", "miss": "bad"}
+    rows = "".join(
+        f"<tr><td>{html.escape(r['quarter'])}</td><td class='l'>{html.escape(r['call'])}</td>"
+        f"<td>{r['evenings']} / {r['evenings_prior']}</td>"
+        f"<td class='l dim'>{'made during the quarter' if r['basis'] == 'live' else 'worked out afterwards'}</td>"
+        f"<td>{_pct(r['reported_chg_pct'])}</td>"
+        f"<td><span class='pill {pill.get(r['result'], '')}'>{html.escape(r['result'])}</span></td></tr>"
+        for r in reversed(p["track_record"]))
+    return ("<div class='tw'><table><tr><th class='l'>Quarter</th><th class='l'>Call</th><th>Evenings, this / last</th>"
+            f"<th class='l'>When</th><th>Salik paid trips, QoQ</th><th>Result</th></tr>{rows}</table></div>")
 
 
 def _bt_table(p: dict[str, Any]) -> str:
@@ -286,9 +316,7 @@ def _bt_table(p: dict[str, Any]) -> str:
 def _heatmap(p: dict[str, Any]) -> str:
     g = p["dow_hour"]
     if not g["has_data"]:
-        return ("<div class='empty'>No collected data yet. The collector runs from the default branch on a schedule "
-                f"(scheduled {html.escape(g['starts'])}). This map fills in once raw slots exist; "
-                "legacy data is too sparse to use.</div>")
+        return "<div class='empty'>No collected data yet. This map fills in once the collector has run.</div>"
     out = ['<div class="hm"><div></div>' + "".join(f"<div>{h}</div>" if h % 3 == 0 else "<div></div>" for h in range(24))]
     for d, name in enumerate(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]):
         out.append(f"<div>{name}</div>")
@@ -317,18 +345,16 @@ def render_html(p: dict[str, Any]) -> str:
     nc, h, hd = p["nowcast"], p["header"], p["health"]
     unv = f"<span class='pill warn'>{h['unverified_points']} unverified</span>" if h["unverified_points"] else \
         "<span class='pill ok'>all points verified</span>"
-    dpi_block = ("<div class='chart sm'><canvas id='c4'></canvas></div>" if p["dpi_weekly"] else
-                 "<div class='empty'>No DPI yet. A week needs at least 60% slot coverage on at least 60% of gate weight. "
-                 "The first weekly point appears after the first full Mon-Sat week of collection.</div>")
-    payload = json.dumps({k: p[k] for k in ("series", "nowcast", "backtest_all", "dpi_weekly", "dpi_legacy_weekly")}
-                         ).replace("</", "<\\/")
+    payload = json.dumps({k: p[k] for k in ("series", "nowcast", "backtest_all")}).replace("</", "<\\/")
     qn = nc["quarter"]
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark"><title>Salik revenue nowcast</title><script src="{CHARTJS}"></script><style>{CSS}</style></head>
+<meta name="color-scheme" content="light dark"><title>Salik traffic and revenue</title><script src="{CHARTJS}"></script><style>{CSS}</style></head>
 <body><div class="wrap">
-<header><h1>Salik (DFM: SALIK) revenue nowcast</h1>
-<p>Anchored on reported quarters, adjusted by a traffic congestion signal. Ranges, not point claims. Built {html.escape(p['generated_at_utc'][:16])} UTC; this page does not refresh itself.</p></header>
+<header><h1>Salik (DFM: SALIK) traffic and revenue</h1>
+<p>Built {html.escape(p['generated_at_utc'][:16].replace('T', ' '))} Dubai time; this page does not refresh itself.</p></header>
+{_call(p)}
 <div class="kpis">{_kpis(p)}</div>
+<section><h2>Calls so far</h2><p class="sub">Each quarter's call against Salik's reported paid trips. Within &plusmn;2% quarter on quarter counts as Flat.</p>{_track_record(p)}</section>
 <section><h2>Quarterly toll revenue, reported vs nowcast</h2><p class="sub">AED m, Q1-2022 onward. Bar is reported; the dark bar is the {html.escape(nc['target'])} bear to bull range with the base case marked. Variable tariff from 31 Jan 2025.</p>
 <div class="chart"><canvas id="c1"></canvas></div></section>
 <section><h2>Quarterly chargeable trips, reported vs nowcast</h2><p class="sub">Million trips. Break at 2025: earlier quarters are revenue-generating trips, later ones the wider chargeable definition. Do not read growth across the break.</p>
@@ -339,31 +365,34 @@ def render_html(p: dict[str, Any]) -> str:
 </table></div></section>
 <section><h2>Back-test</h2><p class="sub">Each quarter forecast from the previous one with the same rules. Red bars are errors above 6%, the width of the trend-mode band (&plusmn;6pp of growth). The 2025+ quarters are the shock period, so large misses are information. Mean absolute error: {_f(p['backtest_summary_all']['mape_pct'])}% over {p['backtest_summary_all']['n']} quarters.</p>
 <div class="cols"><div class="chart sm"><canvas id="c3"></canvas></div><div>{_bt_table(p)}</div></div></section>
-<section><h2>Demand Pressure Index</h2><p class="sub">Weekly, Mon-Sat. Minutes of peak-window congestion (speed below 70% of free flow), weight-averaged across points that pass the 60% coverage gate.</p>{dpi_block}
-<h2 style="margin-top:16px">Congestion by weekday and hour</h2><p class="sub">Share of valid slots below 70% of free flow, all points, Dubai time.</p>{_heatmap(p)}</section>
+<section><h2>Congestion by weekday and hour</h2><p class="sub">Share of readings below 70% of free flow, all 20 gate points, Dubai time.</p>{_heatmap(p)}</section>
 <section><h2>Gates and points</h2><p class="sub">10 gates, 20 points. {unv} Points on the same segment return the same TomTom reading, so there are fewer independent signals than points.</p>{_gates(p)}</section>
-<section><h2>Data health</h2><p class="sub">7-day slot coverage {_f(h['coverage_7d_pct'], 0, suf='%')}. API errors last 7 days: {hd['errors_7d']}. Quota used today: {hd['quota_used_today']} of {hd['quota_budget']}.</p></section>
+<section><h2>Data health</h2><p class="sub">7-day coverage of scheduled readings {_f(h['coverage_7d_pct'], 0, suf='%')}. API errors last 7 days: {hd['errors_7d']}. TomTom calls this month: {hd['month_calls']:,} of {MONTHLY_HARD_CAP:,}.</p></section>
 <section><h2>Method and caveats</h2><ul class="m">
 <li><b>Anchor and adjust.</b> Last reported year-on-year growth is applied to the same quarter a year earlier, so seasonality, Ramadan timing and the tariff regime carry over. Recovery mode closes part of the gap (bear -50%, base 50%, bull 100%); trend mode uses &plusmn;6pp.</li>
-<li><b>Traffic is a tilt, not a driver.</b> TomTom gives speed, not vehicle counts, and speed stays near free flow below capacity. The tilt label never changes a number until a calibration is approved.</li>
+<li><b>Traffic answers direction only.</b> TomTom gives speed, not vehicle counts, and speed stays near free flow below capacity. The call at the top never changes a revenue number.</li>
 <li><b>Shared segments.</b> Segments run 3 to 20 km and several gates share one, so independent signals are far fewer than 20.</li>
 <li><b>Variable tariff.</b> AED 6 peak, AED 4 off-peak, free overnight; Ramadan and holiday schedules differ. Toll = 6 x peak + 4 x off-peak trips, cross-checked against reported toll revenue.</li>
-<li><b>Sources.</b> Reported figures come from press coverage and derivations and must be confirmed against Salik investor relations. Pre-2025 history is from a separate workbook with a different trip measure.</li></ul></section>
+<li><b>Sources.</b> 2025 and 2026 figures are from Salik's own releases. Pre-2025 history is from a separate workbook with a different trip measure.</li></ul></section>
 <footer>Not investment advice.</footer></div>
 <script type="application/json" id="d">{payload}</script><script>{JS}</script></body></html>"""
 
 
 def build(out_dir: Path | None = None, raw_dir: Path = RAW_DIR, now: datetime | None = None,
-          legacy_path: Path = LEGACY_CSV, ref_dir: Path = REF_DIR) -> dict[str, Any]:
+          ref_dir: Path = REF_DIR, old_dir: Path = OLD_RAW_DIR, history: Path = verdict.HISTORY_CSV,
+          calls_path: Path = CALLS_CSV) -> dict[str, Any]:
     """Build ``index.html`` and ``data/site.json`` into ``out_dir`` (default ``public/``)."""
     out = Path(out_dir) if out_dir else REPO_ROOT / "public"
     now = now or datetime.now(DUBAI_TZ)
     cfg = features.load_model_cfg(ref_dir / "model.yaml")
-    legacy = pd.read_csv(legacy_path) if Path(legacy_path).exists() else pd.DataFrame()
     hist_path = ref_dir / "history_pre2025.csv"
-    payload = build_payload(features.load_raw(raw_dir), legacy, load_reported(ref_dir / "reported.csv"),
-                            load_points(ref_dir / "gates.yaml"), load_calendar(ref_dir), cfg, now,
+    cal = load_calendar(ref_dir)
+    series = verdict.load_series(cal, cfg, raw_dir=raw_dir, old_dir=old_dir, history=history, ref_dir=ref_dir)
+    payload = build_payload(features.load_raw(raw_dir), load_reported(ref_dir / "reported.csv"),
+                            load_points(ref_dir / "gates.yaml"), cal, cfg, now, series,
+                            verdict.load_calls(calls_path),
                             load_reported(hist_path) if hist_path.exists() else None)
+    payload["health"]["month_calls"] = month_calls(now, [raw_dir, old_dir])
     (out / "data").mkdir(parents=True, exist_ok=True)
     (out / "data" / "site.json").write_text(json.dumps(payload, indent=2))
     (out / "data" / "nowcast.json").write_text(json.dumps(

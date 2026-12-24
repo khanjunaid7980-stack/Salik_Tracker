@@ -43,6 +43,8 @@ class Point:
     verified: bool
     #: Points sharing a group return the same TomTom segment; poll one, copy to the rest.
     poll_group: str | None = None
+    #: Busy gates are polled twice as often (see ``salik.schedule``).
+    busy: bool = False
 
 
 def _is_num(x: Any) -> bool:
@@ -76,6 +78,8 @@ def validate_gates(cfg: Any) -> None:
             pair_counts[pair] = pair_counts.get(pair, 0) + 1
         if not _is_num(g.get("weight")) or g["weight"] <= 0:
             errors.append(f"{gid}: weight must be a positive number")
+        if not isinstance(g.get("busy"), bool):
+            errors.append(f"{gid}: busy must be true or false")
         if not _is_num(g.get("expected_min_ff_kmph")) or g["expected_min_ff_kmph"] <= 0:
             errors.append(f"{gid}: expected_min_ff_kmph must be a positive number")
         points = g.get("points")
@@ -148,6 +152,7 @@ def points_from_config(cfg: dict) -> list[Point]:
                     weight=float(g["weight"]),
                     verified=p["verified"],
                     poll_group=p.get("poll_group"),
+                    busy=g["busy"],
                 )
             )
     return out
@@ -156,3 +161,15 @@ def points_from_config(cfg: dict) -> list[Point]:
 def load_points(path: Path | None = None) -> list[Point]:
     """Load, validate and flatten ``gates.yaml`` into pollable points."""
     return points_from_config(load_gates_config(path))
+
+
+def load_old_points(path: Path | None = None) -> list[Point]:
+    """The 8 points of the April to December 2026 collector (``ref/old_points.yaml``)."""
+    cfg = load_yaml(Path(path) if path else REF_DIR / "old_points.yaml")
+    return [
+        Point(point_id=p["id"], gate_id="", gate_name=p["name"], road="", pair_id=None, direction="",
+              lat=float(p["lat"]), lon=float(p["lon"]), zoom=10, direction_label=None,
+              expected_bearing_deg=None, expected_min_ff_kmph=0.0, weight=float(p["weight"]),
+              verified=False)
+        for p in cfg["points"]
+    ]

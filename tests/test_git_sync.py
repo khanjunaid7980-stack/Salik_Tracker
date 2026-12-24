@@ -62,10 +62,15 @@ def test_detached_head_refuses():
         git_sync(Path("."), run=FakeGit({"diff": 1}, branch="HEAD"), sleep=NOSLEEP)
 
 
-def test_only_data_raw_is_staged():
+def test_only_existing_data_paths_are_staged(tmp_path):
+    (tmp_path / "data" / "raw").mkdir(parents=True)
     g = FakeGit({"diff": 1})
-    git_sync(Path("."), run=g, sleep=NOSLEEP)
+    git_sync(tmp_path, run=g, sleep=NOSLEEP)
     assert g.cmds[0] == ["add", "--", "data/raw"]
+    (tmp_path / "data" / "calls.csv").write_text("")
+    g = FakeGit({"diff": 1})
+    git_sync(tmp_path, run=g, sleep=NOSLEEP)
+    assert g.cmds[0] == ["add", "--", "data/raw", "data/calls.csv"]
 
 
 # ---- real git against a local bare remote (no network) --------------------

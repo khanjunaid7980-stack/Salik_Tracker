@@ -13,7 +13,7 @@ def make_points(n=3):
     return [Point(point_id=f"G{i:02d}-d1", gate_id=f"G{i:02d}", gate_name=f"Gate {i}", road="Test Rd",
                   pair_id=None, direction="d1", lat=25.0 + i / 100, lon=55.0, zoom=10,
                   direction_label=None, expected_bearing_deg=None, expected_min_ff_kmph=50.0,
-                  weight=1.0, verified=False) for i in range(1, n + 1)]
+                  weight=1.0, verified=False, busy=True) for i in range(1, n + 1)]
 
 
 class FakeFetch:

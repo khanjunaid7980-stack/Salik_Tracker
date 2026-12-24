@@ -1,0 +1,15 @@
+# The 8 points polled April to December 2026 (commit b47d562, collector.py), coordinates unchanged.
+# A separate series in data/old8/, kept only to compare like for like with that history.
+# NEVER mix with ref/gates.yaml: these points sit near the gates, not on the gantries, and some
+# read local-road speeds (Al Barsha free flow is about 35 km/h).
+# name must match gate_name in data/traffic_log.csv. weight = Q3-2026 paid trips, million;
+# the single Al Safa point stands for Safa North plus Safa South.
+points:
+  - {id: OLD-garhoud, name: Al Garhoud Bridge, lat: 25.2285, lon: 55.3544, weight: 19.7}
+  - {id: OLD-maktoum, name: Al Maktoum Bridge, lat: 25.2255, lon: 55.3001, weight: 10.5}
+  - {id: OLD-safa, name: Al Safa, lat: 25.1894, lon: 55.2396, weight: 29.3}
+  - {id: OLD-barsha, name: Al Barsha, lat: 25.1129, lon: 55.1990, weight: 20.8}
+  - {id: OLD-mamzar-n, name: Al Mamzar North, lat: 25.2985, lon: 55.3419, weight: 11.4}
+  - {id: OLD-mamzar-s, name: Al Mamzar South, lat: 25.2940, lon: 55.3398, weight: 8.7}
+  - {id: OLD-airport, name: Airport Tunnel, lat: 25.2532, lon: 55.3657, weight: 6.2}
+  - {id: OLD-jebelali, name: Jebel Ali, lat: 24.9857, lon: 55.0722, weight: 10.1}

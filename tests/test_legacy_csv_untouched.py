@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from salik import collector
+from salik import collector, verdict
 from salik.config import REPO_ROOT
 from tests.conftest import dubai
 from tests.helpers import FakeClock, FakeFetch, make_points
@@ -77,11 +77,12 @@ def test_new_code_paths_never_write_legacy_csv(guard, tmp_path, cal):
                        git_sync_minutes=None, clock=clock.now, sleep=clock.sleep)
     probe_gates.run(tmp_path / "probe.md", fetch=FakeFetch())
     migrate_legacy.migrate(migrate_legacy.SRC, tmp_path / "v1.csv")
+    verdict.save(tmp_path / "calls.csv", now=dubai(2026, 12, 7, 10, 0))
     assert hashlib.sha256(LEGACY.read_bytes()).hexdigest() == before
 
 
-def test_only_the_migration_tool_references_the_legacy_file():
-    allowed = {"salik/collector.py", "tools/migrate_legacy.py"}  # docstring mention / read-only source
+def test_only_known_readers_reference_the_legacy_file():
+    allowed = {"salik/collector.py", "salik/verdict.py", "tools/migrate_legacy.py"}  # docstring / read-only
     found = set()
     for folder in ("salik", "tools"):
         for p in (REPO_ROOT / folder).rglob("*.py"):
